@@ -10,6 +10,7 @@ import {
   User,
 } from 'lucide-react'
 import { filesystemFolders, getFolderById } from '../data/filesystem'
+import { useWindowManager } from '../os/WindowContext'
 
 const FOLDER_ICONS = {
   User,
@@ -18,7 +19,8 @@ const FOLDER_ICONS = {
   Sparkles,
 }
 
-export default function FinderApp({ initialFolder = 'about' }) {
+export default function FinderApp({ initialFolder = 'about', bounds }) {
+  const { openApp } = useWindowManager()
   const [activeFolderId, setActiveFolderId] = useState(
     () => getFolderById(initialFolder).id,
   )
@@ -202,7 +204,13 @@ export default function FinderApp({ initialFolder = 'about' }) {
                   <button
                     key={file.id}
                     type="button"
-                    onClick={() => setSelectedFileId(file.id)}
+                    onClick={() => {
+                      if (file.kind === 'preview') {
+                        openApp('preview', bounds)
+                        return
+                      }
+                      setSelectedFileId(file.id)
+                    }}
                     className="group flex w-full cursor-pointer items-start justify-between gap-3 rounded-xl border border-transparent px-3.5 py-3 text-left transition-colors hover:border-stone-200/80 hover:bg-[#faf8f4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50"
                   >
                     <div className="flex min-w-0 items-start gap-3">

@@ -1,113 +1,317 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import CardsModal from './scenes/CardsModal'
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  Moon,
+  Printer,
+  Sun,
+  Sunrise,
+  Sunset,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
+import ResumeDocument from './apps/ResumeDocument'
+import ContactCard from './scenes/ContactCard'
 import DeskScene from './scenes/DeskScene'
+import {
+  computeLightingState,
+  getLightingModeMeta,
+  getNextLightingMode,
+} from './scenes/desk3d/timeOfDay'
 import LaptopScene from './scenes/LaptopScene'
-import ResumeModal from './scenes/ResumeModal'
-import WindowViewScene from './scenes/WindowViewScene'
 
-// Top-level scene keys: desk | laptop | resume | cards | windowView
-// 3D camera zoom/dolly is handled inside DeskScene's CameraRig; this layer only applies subtle backdrop blur
-const BACKDROP_FILTER_BY_SCENE = {
-  desk: 'blur(0px) brightness(1)',
-  laptop: 'blur(6px) brightness(0.92)',
-  windowView: 'blur(4px) brightness(0.84)',
-  resume: 'blur(4px) brightness(0.88)',
-  cards: 'blur(4px) brightness(0.88)',
+function LightingIcon({ modeId, isNight }) {
+  if (modeId === 'morning') return <Sunrise className="h-3.5 w-3.5 text-amber-600" />
+  if (modeId === 'golden') return <Sunset className="h-3.5 w-3.5 text-amber-600" />
+  if (modeId === 'night' || (modeId === 'auto' && isNight)) {
+    return <Moon className="h-3.5 w-3.5 text-slate-600" />
+  }
+  return <Sun className="h-3.5 w-3.5 text-amber-600" />
 }
 
 export default function App() {
   const [activeScene, setActiveScene] = useState('desk')
-  const [timeOfDay, setTimeOfDay] = useState('morning')
-  const [isLaptopResumeOpen, setIsLaptopResumeOpen] = useState(false)
+  const [lightingMode, setLightingMode] = useState('auto')
+  const [clockTick, setClockTick] = useState(() => new Date())
+  const [timeToast, setTimeToast] = useState(null)
+  const [resumeZoom, setResumeZoom] = useState(false)
+  const [resumeScroll, setResumeScroll] = useState(-0.55)
+
+  const screenOverlayRef = useRef(null)
+  const toastTimerRef = useRef(null)
+
+  // Refresh live Sydney clock every 30s when in Auto mode
+  useEffect(() => {
+    if (lightingMode !== 'auto') return undefined
+    const interval = window.setInterval(() => {
+      setClockTick(new Date())
+    }, 30000)
+    return () => window.clearInterval(interval)
+  }, [lightingMode])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
+
+  const lighting = useMemo(
+    () => computeLightingState(lightingMode, clockTick),
+    [lightingMode, clockTick],
+  )
+
+  const handleSelectScene = useCallback((nextScene) => {
+    if (nextScene === 'resume') {
+      setResumeZoom(false)
+      setResumeScroll(-0.55)
+    }
+    setActiveScene(nextScene)
+  }, [])
 
   const handleBackToDesk = useCallback(() => {
-    setIsLaptopResumeOpen(false)
+    setResumeZoom(false)
+    setResumeScroll(-0.55)
     setActiveScene('desk')
   }, [])
 
-  const handleCloseResume = useCallback(() => {
-    if (isLaptopResumeOpen) {
-      setIsLaptopResumeOpen(false)
+  const handleUpdateScreenRect = useCallback((rect) => {
+    const el = screenOverlayRef.current
+    if (!el) return
+    if (!rect) {
+      el.style.opacity = '0'
+      el.style.pointerEvents = 'none'
       return
     }
-    setActiveScene('desk')
-  }, [isLaptopResumeOpen])
+    el.style.left = `${rect.left}px`
+    el.style.top = `${rect.top}px`
+    el.style.width = `${rect.width}px`
+    el.style.height = `${rect.height}px`
+    el.style.opacity = rect.ready ? '1' : '0'
+    el.style.pointerEvents = rect.ready ? 'auto' : 'none'
+  }, [])
 
-  // Allow Esc from any zoomed scene or modal to step back cleanly
+  const handleToggleResumeZoom = useCallback(() => {
+    setResumeZoom((prev) => {
+      const next = !prev
+      if (next) setResumeScroll(-0.55)
+      return next
+    })
+  }, [])
+
+  const handleCycleLighting = useCallback(() => {
+    const nextId = getNextLightingMode(lightingMode)
+    const meta = getLightingModeMeta(nextId)
+    setClockTick(new Date())
+    setLightingMode(nextId)
+    setTimeToast(`Time: ${meta.label}`)
+
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current)
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null
+      setTimeToast(null)
+    }, 2000)
+  }, [lightingMode])
+
+  // Mouse wheel zooms & pans smoothly through the lifted 3D cotton resume paper
   useEffect(() => {
-    if (activeScene === 'desk' && !isLaptopResumeOpen) return undefined
+    if (activeScene !== 'resume') return undefined
 
+    const onWheel = (event) => {
+      event.preventDefault()
+      if (!resumeZoom && event.deltaY > 12) {
+        setResumeZoom(true)
+        setResumeScroll(-0.55)
+        return
+      }
+      if (resumeZoom) {
+        setResumeScroll((prev) => {
+          const next = Math.max(-1, Math.min(1, prev + event.deltaY * 0.0022))
+          return next
+        })
+      }
+    }
+
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [activeScene, resumeZoom])
+
+  // Keyboard shortcuts: Esc to step back to desk, T to cycle lighting mode (outside inputs)
+  useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        if (isLaptopResumeOpen) {
-          setIsLaptopResumeOpen(false)
-        } else {
-          handleBackToDesk()
-        }
+      const tag = event.target?.tagName
+      const isEditable =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        event.target?.isContentEditable
+
+      if (event.key === 'Escape' && activeScene !== 'desk') {
+        handleBackToDesk()
+        return
+      }
+
+      if (
+        !isEditable &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        (event.key === 't' || event.key === 'T')
+      ) {
+        event.preventDefault()
+        handleCycleLighting()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [activeScene, isLaptopResumeOpen, handleBackToDesk])
-
-  const backdropFilter =
-    BACKDROP_FILTER_BY_SCENE[activeScene] || BACKDROP_FILTER_BY_SCENE.desk
+  }, [activeScene, handleBackToDesk, handleCycleLighting])
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#ede5da]">
-      {/* Persistent Full-Bleed 3D Desk Layer */}
-      <motion.div
-        className="no-print h-full w-full"
-        animate={{ filter: backdropFilter }}
-        transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-      >
+    <main className="relative h-screen w-screen overflow-hidden bg-[#2b2826]">
+      {/* Persistent Full-Bleed Live 3D Studio Layer (zero blurred modal backdrop) */}
+      <div className="no-print h-full w-full">
         <DeskScene
           activeScene={activeScene}
-          timeOfDay={timeOfDay}
-          onSelectScene={setActiveScene}
+          lighting={lighting}
+          onUpdateScreenRect={handleUpdateScreenRect}
+          resumeZoom={resumeZoom}
+          resumeScroll={resumeScroll}
+          onSelectScene={handleSelectScene}
+          onToggleResumeZoom={handleToggleResumeZoom}
+          onCycleLighting={handleCycleLighting}
         />
-      </motion.div>
+      </div>
 
-      {/* Active Scene / Modal Overlays */}
+      {/* Active Scene Overlays */}
       <AnimatePresence mode="wait">
         {activeScene === 'laptop' && (
           <LaptopScene
             key="laptop"
-            onBackToDesk={handleBackToDesk}
-            onOpenResume={() => setIsLaptopResumeOpen(true)}
-          />
-        )}
-
-        {activeScene === 'windowView' && (
-          <WindowViewScene
-            key="windowView"
-            timeOfDay={timeOfDay}
-            onChangeTimeOfDay={setTimeOfDay}
+            screenOverlayRef={screenOverlayRef}
             onBackToDesk={handleBackToDesk}
           />
         )}
 
+        {activeScene === 'contact' && (
+          <ContactCard key="contact" onClose={handleBackToDesk} />
+        )}
+
+        {/* Ultra-minimal translucent bottom actions while holding the 3D Resume sheet */}
         {activeScene === 'resume' && (
-          <ResumeModal key="resume" onBackToDesk={handleCloseResume} />
+          <motion.div
+            key="resume-pickup-actions"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-30 flex items-center justify-between gap-2 px-5 sm:px-7"
+          >
+            <button
+              type="button"
+              onClick={handleBackToDesk}
+              className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-stone-950/55 px-3.5 py-1.5 text-xs font-medium text-stone-100 shadow-[0_6px_18px_rgba(0,0,0,0.22)] backdrop-blur-md transition hover:bg-stone-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5 text-stone-300" />
+              <span>Put down</span>
+            </button>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleResumeZoom}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-stone-950/55 px-3.5 py-1.5 text-xs font-medium text-stone-100 shadow-[0_6px_18px_rgba(0,0,0,0.22)] backdrop-blur-md transition hover:bg-stone-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+              >
+                {resumeZoom ? (
+                  <>
+                    <ZoomOut className="h-3.5 w-3.5 text-stone-300" />
+                    <span>Zoom out</span>
+                  </>
+                ) : (
+                  <>
+                    <ZoomIn className="h-3.5 w-3.5 text-stone-300" />
+                    <span>Zoom in</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-stone-900 shadow-[0_6px_18px_rgba(0,0,0,0.18)] backdrop-blur-md transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <Printer className="h-3.5 w-3.5 text-stone-700" />
+                <span>Print</span>
+              </button>
+            </div>
+          </motion.div>
         )}
 
-        {activeScene === 'cards' && (
-          <CardsModal key="cards" onBackToDesk={handleBackToDesk} />
+        {/* Minimal corner HUD ONLY while zoomed into the live 3D window view */}
+        {activeScene === 'windowView' && (
+          <motion.div
+            key="windowView-hud"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.28 }}
+            className="no-print pointer-events-none fixed inset-0 z-30"
+          >
+            <button
+              type="button"
+              onClick={handleBackToDesk}
+              className="pointer-events-auto absolute top-5 left-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-900/10 bg-white/90 px-3.5 py-1.5 text-xs font-medium text-stone-800 shadow-[0_6px_18px_rgba(20,14,10,0.16)] backdrop-blur-md transition hover:bg-white hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-stone-600" strokeWidth={2} />
+              <span>Back to desk</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCycleLighting}
+              title="Click or press T to cycle lighting modes"
+              className="pointer-events-auto absolute top-5 right-5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-900/10 bg-white/88 px-3.5 py-1.5 text-xs font-medium text-stone-800 shadow-[0_6px_18px_rgba(20,14,10,0.16)] backdrop-blur-md transition hover:bg-white hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <LightingIcon
+                modeId={lighting.modeId}
+                isNight={lighting.isNightPhase}
+              />
+              <span className="text-stone-500">Sydney</span>
+              <span className="font-mono text-[11.5px] text-stone-800 tabular-nums">
+                {lighting.formattedClock}
+              </span>
+              <span className="text-stone-300">·</span>
+              <span>{lighting.shortLabel}</span>
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Resume Modal opened from inside the Laptop Desktop (keeps OS state intact) */}
+      {/* Brief 2-second fading status pill when cycling time-of-day (Wall Clock click or T key) */}
       <AnimatePresence>
-        {activeScene === 'laptop' && isLaptopResumeOpen && (
-          <ResumeModal
-            key="laptop-resume"
-            backLabel="Back to desktop"
-            onBackToDesk={() => setIsLaptopResumeOpen(false)}
-          />
+        {timeToast && (
+          <motion.div
+            key={timeToast}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="no-print pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center"
+          >
+            <div className="rounded-full border border-white/20 bg-stone-950/65 px-3.5 py-1.5 text-xs font-medium text-stone-100 shadow-lg backdrop-blur-md">
+              {timeToast}
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Shared @media print Resume Sheet rendered from /src/data/resumeData.js */}
+      <div className="print-only-resume hidden bg-white text-stone-950">
+        <ResumeDocument compact />
+      </div>
     </main>
   )
 }

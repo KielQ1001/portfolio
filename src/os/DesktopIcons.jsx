@@ -6,7 +6,8 @@ const DESKTOP_ITEMS = [
   {
     id: 'resume',
     label: 'Resume',
-    kind: 'modal',
+    kind: 'window',
+    appId: 'preview',
   },
   {
     id: 'about',
@@ -49,16 +50,12 @@ function DesktopGlyph({ id }) {
   )
 }
 
-export default function DesktopIcons({ onOpenResume, getBounds }) {
+export default function DesktopIcons({ getBounds }) {
   const { openApp } = useWindowManager()
   const [selectedId, setSelectedId] = useState(null)
 
   const handleTrigger = (item) => {
     setSelectedId(item.id)
-    if (item.kind === 'modal') {
-      onOpenResume?.()
-      return
-    }
     openApp(item.appId, getBounds(), item.launchParams)
   }
 

@@ -24,15 +24,15 @@ export const APP_REGISTRY = {
     appId: 'terminal',
     appName: 'Terminal',
     title: 'Terminal — portfolio-os',
-    defaultSize: { width: 580, height: 370 },
-    defaultPosition: { x: 226, y: 92 },
+    defaultSize: { width: 640, height: 420 },
+    defaultPosition: { x: 186, y: 74 },
   },
   quicktime: {
     appId: 'quicktime',
     appName: 'QuickTime',
     title: 'QuickTime Player',
-    defaultSize: { width: 620, height: 400 },
-    defaultPosition: { x: 158, y: 66 },
+    defaultSize: { width: 660, height: 430 },
+    defaultPosition: { x: 146, y: 58 },
   },
   settings: {
     appId: 'settings',
@@ -40,6 +40,13 @@ export const APP_REGISTRY = {
     title: 'System Settings',
     defaultSize: { width: 640, height: 445 },
     defaultPosition: { x: 176, y: 68 },
+  },
+  preview: {
+    appId: 'preview',
+    appName: 'Preview',
+    title: 'Alex_Rivera_Resume.pdf — Preview',
+    defaultSize: { width: 720, height: 480 },
+    defaultPosition: { x: 118, y: 32 },
   },
   about: {
     appId: 'about',
@@ -52,8 +59,8 @@ export const APP_REGISTRY = {
     appId: 'trash',
     appName: 'Trash',
     title: 'Trash',
-    defaultSize: { width: 520, height: 350 },
-    defaultPosition: { x: 240, y: 110 },
+    defaultSize: { width: 580, height: 380 },
+    defaultPosition: { x: 210, y: 92 },
   },
 }
 

@@ -9,7 +9,7 @@ export const resumeData = {
     linkedin: 'linkedin.com/in/alexrivera-dev',
   },
   summary:
-    'Product-minded software engineer with 5+ years of experience crafting fast, tactile web applications, design systems, and developer tools. Passionate about bridging engineering rigor with expressive, human-centered interaction design.',
+    'Product-minded software engineer with 5+ years of experience crafting fast, tactile web applications, design systems, and developer tools. Passionate about bridging engineering rigor with calm, human-centered interaction design.',
   experience: [
     {
       company: 'Northstar Studio',
@@ -47,10 +47,10 @@ export const resumeData = {
   projects: [
     {
       name: 'Portfolio OS',
-      stack: 'React, Vite, Tailwind CSS, Framer Motion',
-      period: '2025',
+      stack: 'React, Vite, Tailwind CSS, Three.js, Framer Motion',
+      period: '2025 — 2026',
       description:
-        'Interactive desk-to-desktop portfolio experience featuring spatial camera transitions, printable resume viewer, tactile clue deck, and a browser-based desktop shell.',
+        'Atmospheric 3D London study desk transitioning seamlessly into a browser-native macOS portfolio shell with physical 3D paper pickup, local-first apps, and live day/night lighting.',
     },
     {
       name: 'Prism Keyframe Studio',
@@ -84,7 +84,7 @@ export const resumeData = {
         'JavaScript (ES2024)',
         'Tailwind CSS',
         'Framer Motion',
-        'HTML5 / CSS3',
+        'Three.js / R3F',
         'Accessibility (WCAG)',
       ],
     },
@@ -104,7 +104,7 @@ export const resumeData = {
       items: [
         'Node.js',
         'REST & GraphQL',
-        'SVG & Micro-interactions',
+        'WebGL & Micro-interactions',
         'Prototyping',
         'Technical Writing',
       ],

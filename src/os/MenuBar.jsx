@@ -32,7 +32,7 @@ function formatMenuBarDate(date) {
 
 const MENU_ITEMS = ['File', 'Edit', 'View', 'Window', 'Help']
 
-export default function MenuBar({ onOpenResume, getBounds }) {
+export default function MenuBar({ getBounds }) {
   const {
     windows,
     activeWindow,
@@ -145,7 +145,9 @@ export default function MenuBar({ onOpenResume, getBounds }) {
                         />
                         <MenuAction
                           label="Open Resume..."
-                          onClick={() => runAndClose(() => onOpenResume?.())}
+                          onClick={() =>
+                            runAndClose(() => openApp('preview', getBounds()))
+                          }
                         />
                         <MenuDivider />
                         <MenuAction

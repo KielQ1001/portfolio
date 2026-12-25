@@ -1,0 +1,437 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+
+const MODEL_PATHS = {
+  lantern: '/models/Lantern_01_1k/Lantern_01_1k.gltf',
+  whale: '/models/bronze_whale_statue_1k/bronze_whale_statue_1k.gltf',
+  plant: '/models/potted_plant_04_1k/potted_plant_04_1k.gltf',
+  stationery: '/models/stationery_supplies_1k/stationery_supplies_1k.gltf',
+  frame: '/models/fancy_picture_frame_01_1k/fancy_picture_frame_01_1k.gltf',
+  clock: '/models/wall_clock_1k/wall_clock_1k.gltf',
+}
+
+Object.values(MODEL_PATHS).forEach((path) => useGLTF.preload(path))
+
+/**
+ * Clones a loaded GLTF scene, computes its exact THREE.Box3, scales proportionally,
+ * aligns it flush to the tabletop (min.y === 0) or wall (min.z === 0), and enables shadows.
+ */
+function normalizeGltfScene(
+  sourceScene,
+  {
+    targetHeight = null,
+    targetWidth = null,
+    align = 'desk', // 'desk' (min.y = 0, center x/z) | 'wall' (min.z = 0, center x/y)
+    envMapIntensity = 0.55,
+  } = {},
+) {
+  const clone = sourceScene.clone(true)
+  clone.updateMatrixWorld(true)
+
+  const initialBox = new THREE.Box3().setFromObject(clone)
+  const size = new THREE.Vector3()
+  initialBox.getSize(size)
+
+  let scale = 1
+  if (targetHeight && size.y > 0.0001) {
+    scale = targetHeight / size.y
+  } else if (targetWidth && size.x > 0.0001) {
+    scale = targetWidth / size.x
+  }
+
+  clone.scale.setScalar(scale)
+  clone.updateMatrixWorld(true)
+
+  const scaledBox = new THREE.Box3().setFromObject(clone)
+  const center = new THREE.Vector3()
+  scaledBox.getCenter(center)
+
+  if (align === 'wall') {
+    clone.position.x -= center.x
+    clone.position.y -= center.y
+    clone.position.z -= scaledBox.min.z
+  } else {
+    clone.position.x -= center.x
+    clone.position.z -= center.z
+    clone.position.y -= scaledBox.min.y
+  }
+
+  clone.traverse((child) => {
+    if (!child.isMesh) return
+    child.castShadow = true
+    child.receiveShadow = true
+    if (child.material) {
+      const mats = Array.isArray(child.material)
+        ? child.material.map((m) => m.clone())
+        : [child.material.clone()]
+      mats.forEach((m) => {
+        if ('envMapIntensity' in m) {
+          m.envMapIntensity = envMapIntensity
+        }
+      })
+      child.material = Array.isArray(child.material) ? mats : mats[0]
+    }
+  })
+
+  return clone
+}
+
+/**
+ * 1. Lantern Prop (Left Rear Desk)
+ * Strict Rule: Zero light during daylight; warm 2700K soft-penumbra pool + glowing glass/filament at dusk/night.
+ */
+export function LanternProp({ position = [-1.88, 0, -0.46], rotation = [0, 0.42, 0], lighting }) {
+  const { scene } = useGLTF(MODEL_PATHS.lantern)
+  const spotLightRef = useRef(null)
+  const pointLightRef = useRef(null)
+  const filamentMatRef = useRef(null)
+  const spotTarget = useMemo(() => new THREE.Object3D(), [])
+
+  const { model, glassMaterials } = useMemo(() => {
+    const normalized = normalizeGltfScene(scene, {
+      targetHeight: 0.5,
+      align: 'desk',
+      envMapIntensity: 0.65,
+    })
+
+    const foundGlass = []
+    normalized.traverse((child) => {
+      if (!child.isMesh || !child.material) return
+      const name = `${child.name} ${child.material.name || ''}`.toLowerCase()
+      if (name.includes('glass')) {
+        child.castShadow = false
+        child.material.transparent = true
+        child.material.opacity = 0.42
+        child.material.roughness = 0.18
+        child.material.emissive = new THREE.Color('#ffbe6b')
+        child.material.emissiveIntensity = 0
+        foundGlass.push(child.material)
+      }
+    })
+
+    return { model: normalized, glassMaterials: foundGlass }
+  }, [scene])
+
+  useFrame((_state, delta) => {
+    const targetPoint = lighting.lanternPointIntensity
+    const targetSpot = lighting.lanternSpotIntensity
+    const targetGlass = lighting.lanternGlassEmissive
+    const targetFilament = lighting.lanternFilamentEmissive
+
+    if (pointLightRef.current) {
+      const next = THREE.MathUtils.damp(
+        pointLightRef.current.intensity,
+        targetPoint,
+        7,
+        delta,
+      )
+      pointLightRef.current.intensity = targetPoint === 0 && next < 0.01 ? 0 : next
+    }
+
+    if (spotLightRef.current) {
+      const next = THREE.MathUtils.damp(
+        spotLightRef.current.intensity,
+        targetSpot,
+        7,
+        delta,
+      )
+      spotLightRef.current.intensity = targetSpot === 0 && next < 0.01 ? 0 : next
+    }
+
+    if (filamentMatRef.current) {
+      const next = THREE.MathUtils.damp(
+        filamentMatRef.current.emissiveIntensity,
+        targetFilament,
+        7,
+        delta,
+      )
+      filamentMatRef.current.emissiveIntensity =
+        targetFilament === 0 && next < 0.01 ? 0 : next
+    }
+
+    glassMaterials.forEach((mat) => {
+      const next = THREE.MathUtils.damp(mat.emissiveIntensity, targetGlass, 7, delta)
+      mat.emissiveIntensity = targetGlass === 0 && next < 0.005 ? 0 : next
+    })
+  })
+
+  return (
+    <group>
+      <group position={position} rotation={rotation}>
+        <primitive object={model} />
+
+        {/* Subtle inner filament core inside the lantern glass (unlit during day; warm 2700K bloom at night) */}
+        <mesh position={[0, 0.21, 0]}>
+          <sphereGeometry args={[0.022, 16, 16]} />
+          <meshStandardMaterial
+            ref={filamentMatRef}
+            color="#3a332b"
+            emissive="#ffd28e"
+            emissiveIntensity={lighting.lanternFilamentEmissive}
+            roughness={0.4}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Soft-penumbra 2700K localized lantern lighting (decay = 2, no harsh wood/paper hotspot) */}
+      <pointLight
+        ref={pointLightRef}
+        position={[position[0] + 0.08, 0.34, position[2] + 0.08]}
+        color="#ffca84"
+        intensity={lighting.lanternPointIntensity}
+        distance={4.6}
+        decay={2}
+      />
+
+      <primitive object={spotTarget} position={[-0.78, 0, 0.16]} />
+      <spotLight
+        ref={spotLightRef}
+        position={[position[0] + 0.12, 0.56, position[2] + 0.1]}
+        target={spotTarget}
+        color="#ffc880"
+        intensity={lighting.lanternSpotIntensity}
+        distance={5.5}
+        angle={0.95}
+        penumbra={0.85}
+        decay={2}
+        castShadow={lighting.isLampOn}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+      />
+    </group>
+  )
+}
+
+/**
+ * 2. Bronze Whale Statue (Left Desk beside Resume Stack)
+ */
+export function BronzeWhaleProp({
+  position = [-1.28, 0, -0.44],
+  rotation = [0, 0.58, 0],
+}) {
+  const { scene } = useGLTF(MODEL_PATHS.whale)
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetHeight: 0.24,
+        align: 'desk',
+        envMapIntensity: 0.72,
+      }),
+    [scene],
+  )
+
+  return (
+    <group position={position} rotation={rotation}>
+      <primitive object={model} />
+    </group>
+  )
+}
+
+/**
+ * 3. Potted Plant (Right Side of Laptop alongside Porcelain Mug)
+ */
+export function PottedPlantProp({
+  position = [1.92, 0, -0.34],
+  rotation = [0, -0.45, 0],
+}) {
+  const { scene } = useGLTF(MODEL_PATHS.plant)
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetHeight: 0.46,
+        align: 'desk',
+        envMapIntensity: 0.35,
+      }),
+    [scene],
+  )
+
+  return (
+    <group position={position} rotation={rotation}>
+      <primitive object={model} />
+    </group>
+  )
+}
+
+/**
+ * 4. Interactive Stationery Supplies (Right Front Desk — opens Contact Card)
+ */
+export function StationeryProp({
+  position = [1.52, 0, 0.28],
+  rotation = [0, -0.36, 0],
+  isHovered = false,
+  onHoverChange,
+  onSelect,
+  interactive = true,
+}) {
+  const { scene } = useGLTF(MODEL_PATHS.stationery)
+  const groupRef = useRef(null)
+
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetWidth: 0.4,
+        align: 'desk',
+        envMapIntensity: 0.5,
+      }),
+    [scene],
+  )
+
+  useFrame((_state, delta) => {
+    if (!groupRef.current) return
+    const targetY = position[1] + (isHovered ? 0.026 : 0)
+    const targetScale = isHovered ? 1.03 : 1.0
+    groupRef.current.position.y = THREE.MathUtils.damp(
+      groupRef.current.position.y,
+      targetY,
+      8,
+      delta,
+    )
+    const s = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, delta)
+    groupRef.current.scale.setScalar(s)
+  })
+
+  return (
+    <group
+      ref={groupRef}
+      position={position}
+      rotation={rotation}
+      onPointerOver={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onHoverChange?.('contact')
+      }}
+      onPointerOut={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onHoverChange?.(null)
+      }}
+      onClick={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onSelect?.('contact')
+      }}
+    >
+      <primitive object={model} />
+    </group>
+  )
+}
+
+/**
+ * 5. Fancy Picture Frame (Mounted flush on white plank wall to the left of the window)
+ */
+export function PictureFrameProp({ position = [-2.02, 1.44, -1.02] }) {
+  const { scene } = useGLTF(MODEL_PATHS.frame)
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetHeight: 0.78,
+        align: 'wall',
+        envMapIntensity: 0.45,
+      }),
+    [scene],
+  )
+
+  return (
+    <group position={position}>
+      <primitive object={model} />
+    </group>
+  )
+}
+
+/**
+ * 6. Interactive Wall Clock (Mounted flush on white plank wall to the right of the window)
+ * Clicking cycles time-of-day lighting modes; hands smoothly reflect active Sydney / preview hour.
+ */
+export function WallClockProp({
+  position = [1.94, 1.48, -1.02],
+  effectiveHour = 12,
+  isHovered = false,
+  onHoverChange,
+  onCycleLighting,
+  interactive = true,
+}) {
+  const { scene } = useGLTF(MODEL_PATHS.clock)
+  const groupRef = useRef(null)
+  const handsRef = useRef({ hour: null, minute: null, second: null })
+
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetHeight: 0.5,
+        align: 'wall',
+        envMapIntensity: 0.55,
+      }),
+    [scene],
+  )
+
+  useEffect(() => {
+    let hour = null
+    let minute = null
+    let second = null
+    model.traverse((child) => {
+      const n = (child.name || '').toLowerCase()
+      if (n.includes('hours_hand')) hour = child
+      else if (n.includes('minute_hand')) minute = child
+      else if (n.includes('second_hand')) second = child
+    })
+    handsRef.current = { hour, minute, second }
+  }, [model])
+
+  useFrame((state, delta) => {
+    if (groupRef.current) {
+      const targetScale = isHovered ? 1.04 : 1.0
+      const next = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, delta)
+      groupRef.current.scale.setScalar(next)
+    }
+
+    const hours12 = effectiveHour % 12
+    const minutes = (effectiveHour - Math.floor(effectiveHour)) * 60
+    const seconds = state.clock.elapsedTime % 60
+    const { hour, minute, second } = handsRef.current
+
+    if (hour) {
+      const targetAngle = -(hours12 / 12) * Math.PI * 2
+      hour.rotation.z = THREE.MathUtils.damp(hour.rotation.z, targetAngle, 6, delta)
+    }
+    if (minute) {
+      const targetAngle = -(minutes / 60) * Math.PI * 2
+      minute.rotation.z = THREE.MathUtils.damp(
+        minute.rotation.z,
+        targetAngle,
+        6,
+        delta,
+      )
+    }
+    if (second) {
+      second.rotation.z = -(seconds / 60) * Math.PI * 2
+    }
+  })
+
+  return (
+    <group
+      ref={groupRef}
+      position={position}
+      onPointerOver={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onHoverChange?.('clock')
+      }}
+      onPointerOut={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onHoverChange?.(null)
+      }}
+      onClick={(event) => {
+        if (!interactive) return
+        event.stopPropagation()
+        onCycleLighting?.()
+      }}
+    >
+      <primitive object={model} />
+    </group>
+  )
+}

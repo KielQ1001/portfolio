@@ -37,6 +37,10 @@ const DOCK_ICON_STYLES = {
     icon: Settings,
     tile: 'from-[#f4f2ef] to-[#dcd7d0] border-[#cbc4bc] text-[#4c4742]',
   },
+  preview: {
+    icon: FileText,
+    tile: 'from-[#ffffff] to-[#eee7dc] border-[#d9cfc0] text-[#8e5338]',
+  },
   trash: {
     icon: Trash2,
     tile: 'from-[#f6f4f1] to-[#e0dbd4] border-[#cfc8bf] text-[#5c554e]',
@@ -128,6 +132,14 @@ export default function Dock({ getBounds }) {
 
   const openAppIds = new Set(windows.map((w) => w.appId))
 
+  // Dynamically display non-pinned running apps (e.g., Preview) in the Dock so they can be restored when minimized
+  const dynamicApps = windows
+    .map((w) => w.appId)
+    .filter(
+      (appId) =>
+        !DOCK_MAIN_APPS.includes(appId) && !DOCK_UTILITY_APPS.includes(appId),
+    )
+
   const handleLaunch = (appId) => {
     openApp(appId, getBounds())
   }
@@ -160,6 +172,17 @@ export default function Dock({ getBounds }) {
           aria-hidden="true"
           className="mx-0.5 mb-2.5 h-8 w-px shrink-0 bg-stone-900/14"
         />
+
+        {dynamicApps.map((appId) => (
+          <DockIcon
+            key={appId}
+            appId={appId}
+            mouseX={mouseX}
+            magnification={dockMagnification}
+            isOpen
+            onLaunch={handleLaunch}
+          />
+        ))}
 
         {DOCK_UTILITY_APPS.map((appId) => (
           <DockIcon

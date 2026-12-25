@@ -5,18 +5,30 @@ import DeskCanvas from './desk3d/DeskCanvas'
 const HOVER_LABELS = {
   laptop: 'Laptop',
   resume: 'Resume',
-  cards: 'Cards',
+  contact: 'Email me',
   windowView: 'Window',
+  clock: 'Time of day',
 }
 
-const DOLLY_DURATION_MS = 450
+const DOLLY_DURATION_MS = 420
 
-export default function DeskScene({ onSelectScene, activeScene, timeOfDay }) {
+export default function DeskScene({
+  onSelectScene,
+  activeScene,
+  lighting,
+  onUpdateScreenRect,
+  resumeZoom,
+  resumeScroll,
+  onToggleResumeZoom,
+  onCycleLighting,
+}) {
   const [hoveredTarget, setHoveredTarget] = useState(null)
   const [pendingTarget, setPendingTarget] = useState(null)
   const timerRef = useRef(null)
 
   const isInteractive = activeScene === 'desk' && pendingTarget === null
+  const isLaptopOpen = activeScene === 'laptop' || pendingTarget === 'laptop'
+  const isResumePickedUp = activeScene === 'resume'
   const cameraGoal =
     activeScene !== 'desk' ? activeScene : pendingTarget || 'desk'
 
@@ -29,19 +41,26 @@ export default function DeskScene({ onSelectScene, activeScene, timeOfDay }) {
   }, [])
 
   useEffect(() => {
-    document.body.style.cursor =
-      isInteractive && hoveredTarget ? 'pointer' : 'auto'
+    if (isResumePickedUp && hoveredTarget === 'zoom-in') {
+      document.body.style.cursor = 'zoom-in'
+    } else if (isResumePickedUp && hoveredTarget === 'zoom-out') {
+      document.body.style.cursor = 'zoom-out'
+    } else if (isInteractive && hoveredTarget) {
+      document.body.style.cursor = 'pointer'
+    } else {
+      document.body.style.cursor = 'auto'
+    }
     return () => {
       document.body.style.cursor = 'auto'
     }
-  }, [isInteractive, hoveredTarget])
+  }, [isInteractive, isResumePickedUp, hoveredTarget])
 
   const handleHoverChange = useCallback(
     (nextTarget) => {
-      if (!isInteractive) return
+      if (!isInteractive && !isResumePickedUp) return
       setHoveredTarget(nextTarget)
     },
-    [isInteractive],
+    [isInteractive, isResumePickedUp],
   )
 
   const handleSelectProp = useCallback(
@@ -49,6 +68,18 @@ export default function DeskScene({ onSelectScene, activeScene, timeOfDay }) {
       if (!isInteractive) return
 
       setHoveredTarget(null)
+
+      // Laptop, Resume, and Contact transition immediately so 3D lid/paper/card animate in sync
+      if (
+        targetId === 'laptop' ||
+        targetId === 'resume' ||
+        targetId === 'contact'
+      ) {
+        onSelectScene(targetId)
+        return
+      }
+
+      // Window dollies right up to the sash panes before fading in the minimal HUD
       setPendingTarget(targetId)
 
       if (timerRef.current) {
@@ -64,18 +95,33 @@ export default function DeskScene({ onSelectScene, activeScene, timeOfDay }) {
     [isInteractive, onSelectScene],
   )
 
+  const handlePutDownResume = useCallback(() => {
+    if (activeScene === 'resume') {
+      setHoveredTarget(null)
+      onSelectScene('desk')
+    }
+  }, [activeScene, onSelectScene])
+
   const hoverLabel =
     isInteractive && hoveredTarget ? HOVER_LABELS[hoveredTarget] : null
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#ede5da] select-none">
+    <div className="relative h-full w-full overflow-hidden bg-[#2b2826] select-none">
       <DeskCanvas
         cameraGoal={cameraGoal}
         hoveredTarget={isInteractive ? hoveredTarget : null}
-        timeOfDay={timeOfDay}
+        lighting={lighting}
         interactive={isInteractive}
+        isLaptopOpen={isLaptopOpen}
+        isResumePickedUp={isResumePickedUp}
+        resumeZoom={resumeZoom}
+        resumeScroll={resumeScroll}
+        onUpdateScreenRect={onUpdateScreenRect}
         onHoverChange={handleHoverChange}
         onSelectProp={handleSelectProp}
+        onPutDownResume={handlePutDownResume}
+        onToggleResumeZoom={onToggleResumeZoom}
+        onCycleLighting={onCycleLighting}
       />
 
       {/* Ultra-minimal hover-only bottom caption */}
@@ -84,12 +130,16 @@ export default function DeskScene({ onSelectScene, activeScene, timeOfDay }) {
           <motion.div
             key={hoverLabel}
             initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 0.68, y: 0 }}
+            animate={{ opacity: 0.72, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center"
           >
-            <span className="text-xs font-medium tracking-[0.14em] text-stone-800 uppercase">
+            <span
+              className={`text-xs font-medium tracking-[0.14em] uppercase ${
+                lighting.isNightPhase ? 'text-stone-200' : 'text-stone-900'
+              }`}
+            >
               {hoverLabel}
             </span>
           </motion.div>

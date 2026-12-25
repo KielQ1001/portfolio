@@ -23,20 +23,6 @@
   }
 }
 
-/* 3D card flip helpers for the Clue Cards deck */
-.card-perspective {
-  perspective: 1400px;
-}
-
-.card-preserve-3d {
-  transform-style: preserve-3d;
-}
-
-.card-backface-hidden {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
 /* Dedicated print layout: only the printable resume sheet renders when printing */
 @media print {
   @page {

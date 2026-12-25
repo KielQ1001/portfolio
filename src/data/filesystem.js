@@ -67,6 +67,19 @@ export const filesystemFolders = [
           { label: 'Send an Email', url: 'mailto:alex.rivera@example.dev' },
         ],
       },
+      {
+        id: 'about-resume-pdf',
+        kind: 'preview',
+        title: 'Alex_Rivera_Resume.pdf',
+        date: 'PDF · 1 Page',
+        role: 'Curriculum Vitae · Opens in Preview',
+        tags: ['Resume', 'PDF', 'Printable'],
+        summary:
+          'Full single-page engineering resume rendered from /src/data/resumeData.js. Click to open directly in macOS Preview.',
+        body: [],
+        highlights: [],
+        links: [],
+      },
     ],
   },
   {
@@ -214,7 +227,7 @@ export const filesystemFolders = [
         summary:
           'A sunlit 3D studio desk that dollies smoothly into a calm light-mode macOS portfolio shell — 100% static with localStorage persistence.',
         body: [
-          'Built as an antidote to cookie-cutter scrolling portfolio templates. Visitors begin at a minimalist sunlit oak desk with interactive 3D props (Laptop, Resume, Clue Cards, Window) and zoom straight into a working desktop environment.',
+          'Built as an antidote to cookie-cutter scrolling portfolio templates. Visitors begin at a warm-dark London study desk with interactive 3D props (Laptop, Resume, and an open sash Window overlooking a 3D London skyline) and zoom straight into a working desktop environment.',
           'All portfolio data lives cleanly in /src/data/, while Notes, Wallpapers, and Dock preferences persist locally with zero backend infrastructure.',
         ],
         highlights: [

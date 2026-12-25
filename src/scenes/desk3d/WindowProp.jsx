@@ -1,180 +1,176 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { getWindowSkyTexture } from './textures'
+import { createSmokeVeneerWindowMaps, useProceduralMaps } from './materials'
 
+// Open multi-pane London sash window framed in smoke_speckled_veneer_1k
 export default function WindowProp({
-  position = [0, 1.38, -1.24],
-  timeOfDay = 'morning',
+  position = [0, 1.39, -1.16],
   isHovered = false,
   onHoverChange,
   onSelect,
   interactive = true,
 }) {
-  const skyMatRef = useRef(null)
-  const cloudOneRef = useRef(null)
-  const cloudTwoRef = useRef(null)
   const sillRef = useRef(null)
+  const veneerMaps = useProceduralMaps(
+    'smoke-veneer-window',
+    createSmokeVeneerWindowMaps,
+  )
 
-  const skyTexture = useMemo(() => getWindowSkyTexture(timeOfDay), [timeOfDay])
-
-  useFrame((state, delta) => {
-    const t = state.clock.elapsedTime
-
-    // Gentle sunlit cloud drift behind the window glass
-    if (cloudOneRef.current) {
-      cloudOneRef.current.position.x = Math.sin(t * 0.14) * 0.32 - 0.18
-    }
-    if (cloudTwoRef.current) {
-      cloudTwoRef.current.position.x = Math.cos(t * 0.11) * 0.28 + 0.24
-    }
-
-    // Subtle warm brightness emphasis on hover
-    if (skyMatRef.current) {
-      const baseEmissive = timeOfDay === 'night' ? 0.35 : 0.65
-      const targetEmissive = isHovered ? baseEmissive + 0.18 : baseEmissive
-      skyMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
-        skyMatRef.current.emissiveIntensity,
-        targetEmissive,
-        6,
-        delta,
-      )
-    }
-
-    if (sillRef.current) {
-      const targetZ = isHovered ? 0.145 : 0.13
-      sillRef.current.position.z = THREE.MathUtils.damp(
-        sillRef.current.position.z,
-        targetZ,
-        7,
-        delta,
-      )
-    }
+  useFrame((_state, delta) => {
+    if (!sillRef.current) return
+    const targetZ = isHovered ? 0.19 : 0.175
+    sillRef.current.position.z = THREE.MathUtils.damp(
+      sillRef.current.position.z,
+      targetZ,
+      7,
+      delta,
+    )
   })
 
+  const veneerProps = {
+    map: veneerMaps.map,
+    aoMap: veneerMaps.aoMap,
+    aoMapIntensity: 0.55,
+    roughness: 0.52,
+    metalness: 0.04,
+    envMapIntensity: 0.4,
+  }
+
   return (
-    <group
-      position={position}
-      onPointerOver={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.('windowView')
-      }}
-      onPointerOut={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.(null)
-      }}
-      onClick={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onSelect?.('windowView')
-      }}
-    >
-      {/* Sunlit sky backdrop recessed inside wall aperture */}
-      <mesh position={[0, 0, -0.14]}>
-        <planeGeometry args={[2.38, 1.42]} />
-        <meshStandardMaterial
-          ref={skyMatRef}
-          map={skyTexture}
-          emissiveMap={skyTexture}
-          emissive="#ffffff"
-          emissiveIntensity={timeOfDay === 'night' ? 0.35 : 0.65}
-          roughness={1}
-          metalness={0}
-        />
+    <group position={position}>
+      {/* Deep recessed smoke-veneer reveal jambs & head */}
+      <mesh position={[-1.18, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.06, 1.56, 0.34]} />
+        <meshStandardMaterial {...veneerProps} />
+      </mesh>
+      <mesh position={[1.18, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.06, 1.56, 0.34]} />
+        <meshStandardMaterial {...veneerProps} />
+      </mesh>
+      <mesh position={[0, 0.77, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.44, 0.06, 0.34]} />
+        <meshStandardMaterial {...veneerProps} />
       </mesh>
 
-      {/* Soft drifting cloud light layers */}
-      <mesh ref={cloudOneRef} position={[-0.18, 0.18, -0.11]}>
-        <planeGeometry args={[1.05, 0.22]} />
-        <meshBasicMaterial
-          color={timeOfDay === 'night' ? '#94a3b8' : '#fffdf8'}
-          transparent
-          opacity={timeOfDay === 'night' ? 0.1 : 0.24}
-          depthWrite={false}
-        />
+      {/* Outer interior architrave trim */}
+      <mesh position={[-1.23, 0, 0.16]} castShadow receiveShadow>
+        <boxGeometry args={[0.09, 1.68, 0.04]} />
+        <meshStandardMaterial {...veneerProps} />
       </mesh>
-      <mesh ref={cloudTwoRef} position={[0.24, -0.1, -0.1]}>
-        <planeGeometry args={[0.9, 0.18]} />
-        <meshBasicMaterial
-          color={timeOfDay === 'night' ? '#94a3b8' : '#fff8ee'}
-          transparent
-          opacity={timeOfDay === 'night' ? 0.08 : 0.2}
-          depthWrite={false}
-        />
+      <mesh position={[1.23, 0, 0.16]} castShadow receiveShadow>
+        <boxGeometry args={[0.09, 1.68, 0.04]} />
+        <meshStandardMaterial {...veneerProps} />
+      </mesh>
+      <mesh position={[0, 0.82, 0.16]} castShadow receiveShadow>
+        <boxGeometry args={[2.56, 0.09, 0.04]} />
+        <meshStandardMaterial {...veneerProps} />
       </mesh>
 
-      {/* Deep architectural plaster recess jambs */}
-      <mesh position={[-1.18, 0, 0.02]} receiveShadow>
-        <boxGeometry args={[0.04, 1.42, 0.24]} />
-        <meshStandardMaterial color="#e8dfd3" roughness={0.9} />
-      </mesh>
-      <mesh position={[1.18, 0, 0.02]} receiveShadow>
-        <boxGeometry args={[0.04, 1.42, 0.24]} />
-        <meshStandardMaterial color="#e8dfd3" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.7, 0.02]} receiveShadow>
-        <boxGeometry args={[2.4, 0.04, 0.24]} />
-        <meshStandardMaterial color="#e8dfd3" roughness={0.9} />
-      </mesh>
-
-      {/* Slim matte timber window sash & architectural cross mullions */}
-      <group position={[0, 0, -0.02]}>
-        {/* Outer sash perimeter */}
-        <mesh position={[-1.14, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.055, 1.38, 0.05]} />
-          <meshStandardMaterial color="#d8cec0" roughness={0.74} />
+      {/* Classic London double-hung UPPER sash */}
+      <group position={[0, 0.37, -0.05]}>
+        <mesh position={[0, 0.37, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.3, 0.048, 0.045]} />
+          <meshStandardMaterial {...veneerProps} />
         </mesh>
-        <mesh position={[1.14, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.055, 1.38, 0.05]} />
-          <meshStandardMaterial color="#d8cec0" roughness={0.74} />
+        <mesh position={[-1.13, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.048, 0.76, 0.045]} />
+          <meshStandardMaterial {...veneerProps} />
         </mesh>
-        <mesh position={[0, 0.665, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.34, 0.055, 0.05]} />
-          <meshStandardMaterial color="#d8cec0" roughness={0.74} />
+        <mesh position={[1.13, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.048, 0.76, 0.045]} />
+          <meshStandardMaterial {...veneerProps} />
         </mesh>
-        <mesh position={[0, -0.665, 0]} castShadow receiveShadow>
-          <boxGeometry args={[2.34, 0.055, 0.05]} />
-          <meshStandardMaterial color="#d8cec0" roughness={0.74} />
+        <mesh position={[-0.38, 0, 0]} castShadow>
+          <boxGeometry args={[0.024, 0.74, 0.032]} />
+          <meshStandardMaterial {...veneerProps} />
         </mesh>
-
-        {/* Center vertical & horizontal mullions */}
-        <mesh position={[0, 0, 0.005]} castShadow receiveShadow>
-          <boxGeometry args={[0.036, 1.32, 0.042]} />
-          <meshStandardMaterial color="#ddd3c6" roughness={0.74} />
-        </mesh>
-        <mesh position={[0, -0.04, 0.005]} castShadow receiveShadow>
-          <boxGeometry args={[2.26, 0.034, 0.042]} />
-          <meshStandardMaterial color="#ddd3c6" roughness={0.74} />
+        <mesh position={[0.38, 0, 0]} castShadow>
+          <boxGeometry args={[0.024, 0.74, 0.032]} />
+          <meshStandardMaterial {...veneerProps} />
         </mesh>
       </group>
 
-      {/* Subtle architectural glass sheen */}
-      <mesh position={[0, 0, -0.04]}>
-        <planeGeometry args={[2.26, 1.32]} />
+      {/* Classic London double-hung LOWER sash */}
+      <group position={[0, -0.37, 0.005]}>
+        <mesh position={[0, 0.37, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.3, 0.054, 0.056]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+        <mesh position={[0, 0.405, 0.024]}>
+          <boxGeometry args={[0.09, 0.024, 0.026]} />
+          <meshStandardMaterial color="#b08d57" metalness={0.84} roughness={0.28} />
+        </mesh>
+        <mesh position={[0, -0.37, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.3, 0.052, 0.048]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+        <mesh position={[-1.13, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.048, 0.76, 0.045]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+        <mesh position={[1.13, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.048, 0.76, 0.045]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+        <mesh position={[-0.38, 0, 0]} castShadow>
+          <boxGeometry args={[0.024, 0.74, 0.032]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+        <mesh position={[0.38, 0, 0]} castShadow>
+          <boxGeometry args={[0.024, 0.74, 0.032]} />
+          <meshStandardMaterial {...veneerProps} />
+        </mesh>
+      </group>
+
+      {/* Clear lightly reflective glass */}
+      <mesh position={[0, 0, -0.02]}>
+        <planeGeometry args={[2.24, 1.48]} />
         <meshPhysicalMaterial
-          color="#ffffff"
+          color="#eef5fa"
           transparent
-          opacity={0.07}
-          roughness={0.08}
-          metalness={0.05}
+          opacity={0.065}
+          roughness={0.05}
+          metalness={0.1}
+          depthWrite={false}
         />
       </mesh>
 
-      {/* Protruding warm stone / light oak window sill */}
+      {/* Protruding smoke-veneer sill */}
       <RoundedBox
         ref={sillRef}
-        args={[2.56, 0.052, 0.24]}
+        args={[2.64, 0.062, 0.34]}
         radius={0.01}
         smoothness={3}
-        position={[0, -0.71, 0.13]}
+        position={[0, -0.78, 0.175]}
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial color="#e5dacb" roughness={0.78} metalness={0.02} />
+        <meshStandardMaterial {...veneerProps} />
       </RoundedBox>
+
+      {/* Interactive hit target */}
+      {interactive && (
+        <mesh
+          position={[0, 0, 0.06]}
+          onPointerOver={(event) => {
+            event.stopPropagation()
+            onHoverChange?.('windowView')
+          }}
+          onPointerOut={(event) => {
+            event.stopPropagation()
+            onHoverChange?.(null)
+          }}
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect?.('windowView')
+          }}
+        >
+          <planeGeometry args={[2.34, 1.52]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
     </group>
   )
 }

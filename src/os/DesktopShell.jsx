@@ -84,7 +84,7 @@ function ArchitecturalWallpaper({ wallpaper }) {
   )
 }
 
-function DesktopCanvas({ onOpenResume, renderApp }) {
+function DesktopCanvas({ renderApp }) {
   const { windows, wallpaperId, blurAll } = useWindowManager()
   const workspaceRef = useRef(null)
   const [bounds, setBounds] = useState({ width: 1080, height: 640 })
@@ -118,7 +118,7 @@ function DesktopCanvas({ onOpenResume, renderApp }) {
       <ArchitecturalWallpaper wallpaper={wallpaper} />
 
       {/* Top macOS Menu Bar */}
-      <MenuBar onOpenResume={onOpenResume} getBounds={getBounds} />
+      <MenuBar getBounds={getBounds} />
 
       {/* Workspace directly below Menu Bar (y = 0 starts below Menu Bar) */}
       <div
@@ -130,13 +130,13 @@ function DesktopCanvas({ onOpenResume, renderApp }) {
         }}
         className="relative flex-1 overflow-hidden"
       >
-        <DesktopIcons onOpenResume={onOpenResume} getBounds={getBounds} />
+        <DesktopIcons getBounds={getBounds} />
 
         {/* Window Stack */}
         <AnimatePresence>
           {windows.map((win) => (
             <WindowFrame key={win.id} win={win} getBounds={getBounds}>
-              {renderApp ? renderApp(win) : null}
+              {renderApp ? renderApp(win, bounds) : null}
             </WindowFrame>
           ))}
         </AnimatePresence>
@@ -148,10 +148,10 @@ function DesktopCanvas({ onOpenResume, renderApp }) {
   )
 }
 
-export default function DesktopShell({ onOpenResume, renderApp }) {
+export default function DesktopShell({ renderApp }) {
   return (
     <WindowProvider>
-      <DesktopCanvas onOpenResume={onOpenResume} renderApp={renderApp} />
+      <DesktopCanvas renderApp={renderApp} />
     </WindowProvider>
   )
 }

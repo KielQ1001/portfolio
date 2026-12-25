@@ -1,144 +1,192 @@
-import { Suspense } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Suspense, useMemo } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
+import { Bloom, EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import AmbientProps from './AmbientProps'
 import CameraRig from './CameraRig'
-import ClueCardsProp from './ClueCardsProp'
+import {
+  BronzeWhaleProp,
+  LanternProp,
+  PictureFrameProp,
+  PottedPlantProp,
+  StationeryProp,
+  WallClockProp,
+} from './DeskProps'
 import LaptopProp from './LaptopProp'
+import LondonSkyline from './LondonSkyline'
 import ResumeProp from './ResumeProp'
 import WindowProp from './WindowProp'
+
+function FogController({ fogColor }) {
+  const targetFog = useMemo(() => new THREE.Color(), [])
+
+  useFrame((state, delta) => {
+    if (state.scene.fog) {
+      targetFog.set(fogColor)
+      state.scene.fog.color.lerp(targetFog, Math.min(1, delta * 4))
+    }
+  })
+
+  return null
+}
 
 export default function DeskCanvas({
   cameraGoal,
   hoveredTarget,
-  timeOfDay,
+  lighting,
   interactive,
+  isLaptopOpen,
+  isResumePickedUp,
+  resumeZoom,
+  resumeScroll,
+  onUpdateScreenRect,
   onHoverChange,
   onSelectProp,
+  onPutDownResume,
+  onToggleResumeZoom,
+  onCycleLighting,
 }) {
-  const isNight = timeOfDay === 'night'
-  const isGolden = timeOfDay === 'goldenHour'
-
-  const sunColor = isNight ? '#b9cceb' : isGolden ? '#ffe4c4' : '#fff5e4'
-  const sunIntensity = isNight ? 0.85 : isGolden ? 2.25 : 2.5
-  const bgColor = isNight ? '#262c38' : '#ede5da'
-
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [0, 1.68, 3.42], fov: 36, near: 0.1, far: 40 }}
+      camera={{ position: [0, 1.66, 3.42], fov: 36, near: 0.1, far: 160 }}
       gl={{
         antialias: true,
-        toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.04,
+        // Prevent double tone mapping: ACES_FILMIC runs once inside EffectComposer
+        toneMapping: THREE.NoToneMapping,
       }}
-      onPointerMissed={() => onHoverChange?.(null)}
+      onPointerMissed={() => {
+        onHoverChange?.(null)
+        if (isResumePickedUp) {
+          onPutDownResume?.()
+        }
+      }}
       className="h-full w-full"
     >
-      <color attach="background" args={[bgColor]} />
+      <color attach="background" args={[lighting.skyHorizon]} />
+      <fog attach="fog" args={[lighting.fogColor, 18, 92]} />
 
-      {/* Warm directional sunlight casting soft shadows across the oak desk */}
+      <FogController fogColor={lighting.fogColor} />
+
+      {/* Exterior Directional Sunlight / Moonlight positioned OUTSIDE the open sash window */}
       <directionalLight
-        position={[2.5, 4.1, 2.3]}
-        intensity={sunIntensity}
-        color={sunColor}
+        position={lighting.sunPosition}
+        intensity={lighting.sunIntensity}
+        color={lighting.sunColor}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-3.6}
-        shadow-camera-right={3.6}
-        shadow-camera-top={3.2}
-        shadow-camera-bottom={-2.4}
-        shadow-camera-near={0.5}
-        shadow-camera-far={12}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-        shadow-radius={4}
+        shadow-camera-left={-4.2}
+        shadow-camera-right={4.2}
+        shadow-camera-top={3.6}
+        shadow-camera-bottom={-2.2}
+        shadow-camera-near={1.0}
+        shadow-camera-far={22}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.025}
+        shadow-radius={3.5}
       />
 
-      {/* Calm sunlit hemisphere & subtle ambient studio fill */}
+      {/* Soft indoor bounce from the window aperture (subsides at night so lantern dominates) */}
+      <directionalLight
+        position={[0.6, 2.2, 3.4]}
+        intensity={lighting.isNightPhase ? 0.06 : 0.36}
+        color={lighting.ambientColor}
+      />
+
+      {/* Dynamic hemisphere & subtle ambient room fill */}
       <hemisphereLight
-        args={[
-          isNight ? '#8da4c4' : '#fffaf0',
-          isNight ? '#3d3632' : '#ccb9a4',
-          isNight ? 0.5 : 0.72,
-        ]}
+        args={[lighting.hemiSky, lighting.hemiGround, lighting.hemiIntensity]}
       />
-      <ambientLight intensity={isNight ? 0.18 : 0.28} color="#fff7ec" />
-
-      {/* Soft warm window bounce & gentle desk lamp local warmth */}
-      <pointLight
-        position={[0, 1.45, -0.55]}
-        intensity={isNight ? 0.45 : 1.15}
-        distance={6}
-        decay={2}
-        color={isNight ? '#b8d0f2' : '#fff0d8'}
-      />
-      <pointLight
-        position={[-1.68, 0.58, -0.34]}
-        intensity={isNight ? 0.95 : 0.42}
-        distance={3.2}
-        decay={2}
-        color="#ffe1b5"
+      <ambientLight
+        intensity={lighting.ambientIntensity}
+        color={lighting.ambientColor}
       />
 
-      {/* Procedural studio environment — strictly Lightformers, zero external HDR fetches */}
-      <Environment resolution={256} frames={1}>
+      {/* Procedural Studio Environment — strictly Lightformers (zero external HDR fetches) */}
+      <Environment
+        resolution={256}
+        frames={1}
+        environmentIntensity={lighting.envIntensity}
+      >
         <Lightformer
           form="rect"
-          intensity={isNight ? 0.7 : 1.8}
-          color={isNight ? '#b9cee8' : '#fffaf2'}
+          intensity={1.5}
+          color="#f7f2ea"
           scale={[8, 6, 1]}
           position={[0, 5, 1]}
           rotation={[Math.PI / 2, 0, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={isNight ? 0.9 : 2.2}
-          color={isNight ? '#a7c2e6' : '#ffecd2'}
+          intensity={2.2}
+          color="#ffe9cc"
           scale={[5, 3, 1]}
-          position={[0, 2, -4]}
+          position={[0, 2, -5]}
         />
         <Lightformer
           form="rect"
-          intensity={0.9}
-          color="#f7efe4"
+          intensity={0.8}
+          color="#d9d2c7"
           scale={[5, 4, 1]}
           position={[-5, 2, 1]}
           rotation={[0, Math.PI / 2, 0]}
         />
         <Lightformer
           form="rect"
-          intensity={0.9}
-          color="#f3e6d6"
+          intensity={0.8}
+          color="#d6cfc4"
           scale={[5, 4, 1]}
           position={[5, 2, 1]}
           rotation={[0, -Math.PI / 2, 0]}
         />
       </Environment>
 
-      {/* Soft ambient-occlusion grounding shadows flush on the oak tabletop */}
+      {/* Subtle contact shadows grounding objects flush on the cherry wood desk */}
       <ContactShadows
         position={[0, 0.002, 0.1]}
-        opacity={isNight ? 0.42 : 0.32}
+        opacity={lighting.isNightPhase ? 0.5 : 0.36}
         scale={7.2}
-        blur={2.2}
+        blur={2.1}
         far={1.8}
         resolution={512}
         frames={1}
-        color="#5c4632"
+        color="#1a120c"
       />
 
       {/* Art-directed Camera Rig (no OrbitControls) */}
       <CameraRig cameraGoal={cameraGoal} />
 
       <Suspense fallback={null}>
+        <LondonSkyline lighting={lighting} />
+
         <AmbientProps />
 
         <WindowProp
-          timeOfDay={timeOfDay}
           isHovered={hoveredTarget === 'windowView'}
+          onHoverChange={onHoverChange}
+          onSelect={onSelectProp}
+          interactive={interactive}
+        />
+
+        {/* Loaded & Box3-normalized GLTF Desk & Wall Props */}
+        <LanternProp lighting={lighting} />
+        <BronzeWhaleProp />
+        <PottedPlantProp />
+        <PictureFrameProp />
+
+        <WallClockProp
+          effectiveHour={lighting.effectiveHour}
+          isHovered={hoveredTarget === 'clock'}
+          onHoverChange={onHoverChange}
+          onCycleLighting={onCycleLighting}
+          interactive={interactive}
+        />
+
+        <StationeryProp
+          isHovered={hoveredTarget === 'contact'}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
@@ -146,6 +194,9 @@ export default function DeskCanvas({
 
         <LaptopProp
           isHovered={hoveredTarget === 'laptop'}
+          isOpen={isLaptopOpen}
+          isNightPhase={lighting.isNightPhase}
+          onUpdateScreenRect={onUpdateScreenRect}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
@@ -153,18 +204,24 @@ export default function DeskCanvas({
 
         <ResumeProp
           isHovered={hoveredTarget === 'resume'}
+          isPickedUp={isResumePickedUp}
+          isZoomed={resumeZoom}
+          scrollOffset={resumeScroll}
+          isNightPhase={lighting.isNightPhase}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
-          interactive={interactive}
-        />
-
-        <ClueCardsProp
-          isHovered={hoveredTarget === 'cards'}
-          onHoverChange={onHoverChange}
-          onSelect={onSelectProp}
+          onPutDown={onPutDownResume}
+          onToggleZoom={onToggleResumeZoom}
           interactive={interactive}
         />
       </Suspense>
+
+      {/* Post-processing: subtle N8AO + tightly thresholded Bloom + ACES Filmic ToneMapping */}
+      <EffectComposer multisampling={4}>
+        <N8AO aoRadius={0.4} intensity={1.3} distanceFalloff={1.0} />
+        <Bloom intensity={0.3} luminanceThreshold={1.15} mipmapBlur />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      </EffectComposer>
     </Canvas>
   )
 }

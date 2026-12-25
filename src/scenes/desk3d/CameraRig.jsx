@@ -4,24 +4,29 @@ import * as THREE from 'three'
 
 const CAMERA_PRESETS = {
   desk: {
-    position: [0, 1.68, 3.42],
-    target: [0, 0.52, -0.14],
+    position: [0, 1.66, 3.42],
+    target: [0, 0.56, -0.14],
   },
   laptop: {
-    position: [0, 0.64, 1.14],
-    target: [0, 0.44, -0.08],
+    // Dollies right in front of the 104° open physical laptop so screen fills ~84% of viewport
+    // while keeping the live 3D bezel, keyboard lip, desk, lantern glow, and window visible around edges
+    position: [0, 0.755, 0.99],
+    target: [0, 0.448, -0.355],
   },
   resume: {
-    position: [-1.42, 1.16, 0.92],
-    target: [-1.46, 0.04, 0.24],
+    // Intimate reading angle inside the live 3D room while the top cotton sheet lifts into view
+    position: [0, 1.52, 3.12],
+    target: [0, 0.88, 0.0],
   },
-  cards: {
-    position: [1.44, 1.12, 0.96],
-    target: [1.48, 0.06, 0.26],
+  contact: {
+    // Subtle focus shift toward the desk while the warm paper contact card floats cleanly over the room
+    position: [0.16, 1.58, 3.18],
+    target: [0.22, 0.46, 0.04],
   },
   windowView: {
-    position: [0, 1.38, 0.72],
-    target: [0, 1.38, -1.24],
+    // Dollies right up to the smoke-veneer London sash window overlooking the live 3D skyline
+    position: [0, 1.44, -0.44],
+    target: [0, 1.1, -36],
   },
 }
 
@@ -33,17 +38,24 @@ export default function CameraRig({ cameraGoal }) {
   useFrame((state, delta) => {
     const preset = CAMERA_PRESETS[cameraGoal] || CAMERA_PRESETS.desk
     const isResting = cameraGoal === 'desk'
+    const isWindow = cameraGoal === 'windowView'
 
-    // Subtle damped mouse parallax only while resting at the desk
-    const parallaxX = isResting ? state.pointer.x * 0.14 : 0
-    const parallaxY = isResting ? state.pointer.y * 0.065 : 0
+    const parallaxX = isResting
+      ? state.pointer.x * 0.14
+      : isWindow
+        ? state.pointer.x * 0.09
+        : 0
+    const parallaxY = isResting
+      ? state.pointer.y * 0.065
+      : isWindow
+        ? state.pointer.y * 0.045
+        : 0
 
     const goalX = preset.position[0] + parallaxX
     const goalY = preset.position[1] + parallaxY
     const goalZ = preset.position[2]
 
-    // Faster exponential dolly when entering a prop (~450ms travel), calm glide on return
-    const speed = isResting ? 4.4 : 6.8
+    const speed = isResting ? 4.4 : 6.4
 
     currentPos.current.x = THREE.MathUtils.damp(currentPos.current.x, goalX, speed, delta)
     currentPos.current.y = THREE.MathUtils.damp(currentPos.current.y, goalY, speed, delta)
@@ -51,13 +63,13 @@ export default function CameraRig({ cameraGoal }) {
 
     currentTarget.current.x = THREE.MathUtils.damp(
       currentTarget.current.x,
-      preset.target[0] + parallaxX * 0.22,
+      preset.target[0] + parallaxX * (isWindow ? 2.4 : 0.22),
       speed,
       delta,
     )
     currentTarget.current.y = THREE.MathUtils.damp(
       currentTarget.current.y,
-      preset.target[1] + parallaxY * 0.18,
+      preset.target[1] + parallaxY * (isWindow ? 1.4 : 0.18),
       speed,
       delta,
     )
