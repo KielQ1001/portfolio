@@ -291,6 +291,30 @@ export function computeLightingState(modeId = 'auto', now = new Date()) {
 
   const formattedClock = formatClock(effectiveHour)
 
+  // Smooth continuous weights for the curved Bondi cyclorama GLSL shader
+  const morningWeight =
+    effectiveHour >= 6.2 && effectiveHour < 9.5
+      ? Math.sin(
+          THREE.MathUtils.clamp((effectiveHour - 6.2) / 3.3, 0, 1) * Math.PI,
+        )
+      : 0
+  const goldenWeight =
+    effectiveHour >= 16.0 && effectiveHour < 19.0
+      ? Math.sin(
+          THREE.MathUtils.clamp((effectiveHour - 16.0) / 3.0, 0, 1) * Math.PI,
+        )
+      : 0
+  const nightWeight =
+    effectiveHour < 6.4 || effectiveHour >= 19.0
+      ? 1
+      : effectiveHour < 7.4
+        ? 1 - THREE.MathUtils.smoothstep(effectiveHour, 6.4, 7.4)
+        : effectiveHour >= 18.0
+          ? THREE.MathUtils.smoothstep(effectiveHour, 18.0, 19.0)
+          : 0
+  const rawDay = Math.max(0, 1 - morningWeight - goldenWeight - nightWeight)
+  const weightSum = Math.max(0.001, morningWeight + rawDay + goldenWeight + nightWeight)
+
   return {
     modeId: modeMeta.id,
     modeLabel: modeMeta.label,
@@ -299,6 +323,12 @@ export function computeLightingState(modeId = 'auto', now = new Date()) {
     formattedClock,
     isLampOn,
     isNightPhase,
+    shaderWeights: {
+      morning: morningWeight / weightSum,
+      day: rawDay / weightSum,
+      golden: goldenWeight / weightSum,
+      night: nightWeight / weightSum,
+    },
     // Soft-penumbra 2700K lantern light (strictly 0 during daylight; balanced decay=2 without harsh hotspot)
     lanternPointIntensity: isLampOn ? 2.4 : 0,
     lanternSpotIntensity: isLampOn ? 3.2 : 0,

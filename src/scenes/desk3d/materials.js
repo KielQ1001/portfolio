@@ -77,10 +77,11 @@ function loadImageTexture(
    ============================================================================ */
 
 export function createWhitePlanksWallMaps() {
+  // Repeat stays 1x1 because wall geometries compute exact world-space planar UVs
   return {
     map: loadImageTexture(
       '/textures/white_planks_clean_1k/white_planks_clean_diff_1k.jpg',
-      { srgb: true, repeatX: 3.2, repeatY: 2.0 },
+      { srgb: true, repeatX: 1, repeatY: 1 },
     ),
   }
 }
@@ -194,80 +195,6 @@ function seededNoise(i) {
 }
 
 /**
- * Laptop Screen Preview (shown while lid is resting/peeking open before OS mounts)
- */
-export function createLaptopScreenMaps() {
-  const { canvas, ctx } = makeCanvas(1024, 640)
-
-  const bg = ctx.createLinearGradient(0, 0, 920, 640)
-  bg.addColorStop(0, '#f7f1e8')
-  bg.addColorStop(0.36, '#ede0d0')
-  bg.addColorStop(0.68, '#dfcab5')
-  bg.addColorStop(1, '#ccb29b')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 1024, 640)
-
-  const archGrad = ctx.createLinearGradient(610, 70, 1024, 640)
-  archGrad.addColorStop(0, 'rgba(201, 142, 114, 0.56)')
-  archGrad.addColorStop(1, 'rgba(166, 147, 130, 0.44)')
-  ctx.fillStyle = archGrad
-  ctx.beginPath()
-  ctx.moveTo(615, 640)
-  ctx.lineTo(615, 285)
-  ctx.arc(852, 285, 237, Math.PI, 0, false)
-  ctx.lineTo(1089, 640)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.fillStyle = 'rgba(248, 243, 236, 0.44)'
-  ctx.beginPath()
-  ctx.moveTo(666, 640)
-  ctx.lineTo(666, 308)
-  ctx.arc(852, 308, 186, Math.PI, 0, false)
-  ctx.lineTo(1038, 640)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.68)'
-  ctx.fillRect(0, 0, 1024, 24)
-  ctx.fillStyle = 'rgba(28, 25, 23, 0.78)'
-  ctx.fillRect(34, 9, 36, 6)
-  ctx.fillStyle = 'rgba(28, 25, 23, 0.62)'
-  ctx.fillRect(928, 9.5, 76, 5)
-
-  ;[66, 134, 202].forEach((y) => {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)'
-    ctx.beginPath()
-    ctx.roundRect(956, y, 36, 36, 8)
-    ctx.fill()
-  })
-
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.58)'
-  ctx.beginPath()
-  ctx.roundRect(326, 574, 372, 48, 14)
-  ctx.fill()
-
-  const dockColors = [
-    '#cfe4f3',
-    '#f0dec9',
-    '#f5e8ca',
-    '#3b3633',
-    '#e8cbc2',
-    '#dcd7d0',
-    '#e0dbd4',
-  ]
-  dockColors.forEach((col, i) => {
-    const extraGap = i === 6 ? 12 : 0
-    ctx.fillStyle = col
-    ctx.beginPath()
-    ctx.roundRect(344 + i * 47 + extraGap, 583, 32, 30, 8)
-    ctx.fill()
-  })
-
-  return { map: buildCanvasTexture(canvas, { srgb: true, anisotropy: 8 }) }
-}
-
-/**
  * High-DPI (2048 × 2896, anisotropy = 16) Matte Cotton-Paper Resume Texture
  * Dynamically typeset from /src/data/resumeData.js.
  */
@@ -277,10 +204,11 @@ export function createResumePaperMaps() {
   const { canvas, ctx } = makeCanvas(W, H)
   const bumpC = makeCanvas(512, 724)
 
+  // Warm matte cotton paper base (#d6d0c2) to prevent highlight blowout under studio lighting
   const paperGrad = ctx.createLinearGradient(0, 0, W, H)
-  paperGrad.addColorStop(0, '#f9f5ed')
-  paperGrad.addColorStop(0.55, '#f5f0e6')
-  paperGrad.addColorStop(1, '#f0e9dc')
+  paperGrad.addColorStop(0, '#dad4c6')
+  paperGrad.addColorStop(0.55, '#d6d0c2')
+  paperGrad.addColorStop(1, '#cfc8b9')
   ctx.fillStyle = paperGrad
   ctx.fillRect(0, 0, W, H)
 
@@ -293,8 +221,8 @@ export function createResumePaperMaps() {
     const len = 6 + seededNoise(i * 11 + 2) * 18
     const dark = i % 2 === 0
     ctx.fillStyle = dark
-      ? 'rgba(130, 114, 94, 0.032)'
-      : 'rgba(255, 253, 248, 0.08)'
+      ? 'rgba(92, 78, 62, 0.045)'
+      : 'rgba(238, 232, 220, 0.07)'
     ctx.fillRect(x, y, len, 2)
   }
 
@@ -305,8 +233,8 @@ export function createResumePaperMaps() {
     bumpC.ctx.fillRect(x, y, 2, 2)
   }
 
-  // Generous top-left margin so the miniature corner paperclip never overlaps the name
-  const marginX = 176
+  // Generous top-left margin so the compact corner paperclip sits well clear of the name
+  const marginX = 188
   const rightX = W - marginX
   const contentW = W - marginX * 2
 
@@ -342,28 +270,28 @@ export function createResumePaperMaps() {
 
   const drawSectionHeading = (label, y) => {
     ctx.font = '700 26px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#78716c'
+    ctx.fillStyle = '#4c4640'
     ctx.fillText(label.toUpperCase(), marginX, y)
-    ctx.fillStyle = '#d8d0c4'
+    ctx.fillStyle = '#aea596'
     ctx.fillRect(marginX, y + 16, contentW, 3)
     return y + 60
   }
 
-  let cursorY = 230
+  let cursorY = 248
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
 
   ctx.font = '700 82px Georgia, "Times New Roman", serif'
-  ctx.fillStyle = '#1c1917'
+  ctx.fillStyle = '#110f0d'
   ctx.fillText(resumeData.name, marginX, cursorY)
 
-  ctx.font = '500 35px system-ui, -apple-system, "Segoe UI", sans-serif'
-  ctx.fillStyle = '#8e5338'
+  ctx.font = '600 35px system-ui, -apple-system, "Segoe UI", sans-serif'
+  ctx.fillStyle = '#6c3923'
   ctx.fillText(resumeData.role, marginX, cursorY + 50)
 
   ctx.textAlign = 'right'
-  ctx.font = '400 27px system-ui, -apple-system, "Segoe UI", sans-serif'
-  ctx.fillStyle = '#57534e'
+  ctx.font = '500 27px system-ui, -apple-system, "Segoe UI", sans-serif'
+  ctx.fillStyle = '#2d2925'
   ctx.fillText(resumeData.location, rightX, cursorY - 34)
   ctx.fillText(resumeData.contact.email, rightX, cursorY + 6)
   ctx.fillText(
@@ -373,9 +301,9 @@ export function createResumePaperMaps() {
   )
   ctx.textAlign = 'left'
 
-  ctx.fillStyle = '#292524'
+  ctx.fillStyle = '#181512'
   ctx.fillRect(marginX, cursorY + 84, contentW, 6)
-  cursorY += 152
+  cursorY += 150
 
   cursorY = drawSectionHeading('Profile', cursorY)
   cursorY = drawWrapped(
@@ -385,30 +313,30 @@ export function createResumePaperMaps() {
     contentW,
     45,
     '400 30px system-ui, -apple-system, "Segoe UI", sans-serif',
-    '#44403c',
+    '#23201c',
   )
   cursorY += 32
 
   cursorY = drawSectionHeading('Experience', cursorY)
   resumeData.experience.forEach((job) => {
     ctx.font = '700 33px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#1c1917'
+    ctx.fillStyle = '#110f0d'
     ctx.fillText(job.role, marginX, cursorY)
 
     const roleWidth = ctx.measureText(job.role).width
     ctx.font = '600 33px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#8e5338'
+    ctx.fillStyle = '#6c3923'
     ctx.fillText(`  ·  ${job.company}`, marginX + roleWidth, cursorY)
 
     ctx.textAlign = 'right'
     ctx.font = '500 26px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.fillStyle = '#78716c'
+    ctx.fillStyle = '#403b35'
     ctx.fillText(`${job.period} · ${job.location}`, rightX, cursorY)
     ctx.textAlign = 'left'
 
     cursorY += 44
     job.highlights.forEach((bullet) => {
-      ctx.fillStyle = '#9a5b3f'
+      ctx.fillStyle = '#754128'
       ctx.beginPath()
       ctx.arc(marginX + 16, cursorY - 10, 5.2, 0, Math.PI * 2)
       ctx.fill()
@@ -420,7 +348,7 @@ export function createResumePaperMaps() {
         contentW - 42,
         41,
         '400 28.5px system-ui, -apple-system, "Segoe UI", sans-serif',
-        '#44403c',
+        '#23201c',
       )
       cursorY += 5
     })
@@ -432,12 +360,12 @@ export function createResumePaperMaps() {
   cursorY = drawSectionHeading('Selected Projects', cursorY)
   resumeData.projects.forEach((project) => {
     ctx.font = '700 31px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#1c1917'
+    ctx.fillStyle = '#110f0d'
     ctx.fillText(project.name, marginX, cursorY)
 
     ctx.textAlign = 'right'
     ctx.font = '500 24px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.fillStyle = '#78716c'
+    ctx.fillStyle = '#403b35'
     ctx.fillText(`${project.stack} · ${project.period}`, rightX, cursorY)
     ctx.textAlign = 'left'
 
@@ -449,7 +377,7 @@ export function createResumePaperMaps() {
       contentW,
       39,
       '400 27.5px system-ui, -apple-system, "Segoe UI", sans-serif',
-      '#44403c',
+      '#23201c',
     )
     cursorY += 22
   })
@@ -462,9 +390,9 @@ export function createResumePaperMaps() {
   const rightColW = contentW - leftColW - colGap
 
   ctx.font = '700 26px system-ui, -apple-system, "Segoe UI", sans-serif'
-  ctx.fillStyle = '#78716c'
+  ctx.fillStyle = '#4c4640'
   ctx.fillText('SKILLS', marginX, cursorY)
-  ctx.fillStyle = '#d8d0c4'
+  ctx.fillStyle = '#aea596'
   ctx.fillRect(marginX, cursorY + 16, leftColW, 3)
 
   let skillY = cursorY + 60
@@ -476,29 +404,29 @@ export function createResumePaperMaps() {
       leftColW,
       39,
       '400 27.5px system-ui, -apple-system, "Segoe UI", sans-serif',
-      '#44403c',
+      '#23201c',
     )
     skillY += 12
   })
 
   ctx.font = '700 26px system-ui, -apple-system, "Segoe UI", sans-serif'
-  ctx.fillStyle = '#78716c'
+  ctx.fillStyle = '#4c4640'
   ctx.fillText('EDUCATION', rightColX, cursorY)
-  ctx.fillStyle = '#d8d0c4'
+  ctx.fillStyle = '#aea596'
   ctx.fillRect(rightColX, cursorY + 16, rightColW, 3)
 
   let eduY = cursorY + 60
   resumeData.education.forEach((edu) => {
     ctx.font = '700 30px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#1c1917'
+    ctx.fillStyle = '#110f0d'
     ctx.fillText(edu.school, rightColX, eduY)
     eduY += 38
     ctx.font = '500 27.5px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#44403c'
+    ctx.fillStyle = '#23201c'
     ctx.fillText(edu.degree, rightColX, eduY)
     eduY += 34
     ctx.font = '500 24.5px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.fillStyle = '#78716c'
+    ctx.fillStyle = '#403b35'
     ctx.fillText(edu.period, rightColX, eduY)
     eduY += 36
     eduY = drawWrapped(
@@ -508,7 +436,7 @@ export function createResumePaperMaps() {
       rightColW,
       35,
       '400 25.5px system-ui, -apple-system, "Segoe UI", sans-serif',
-      '#57534e',
+      '#2e2a26',
     )
   })
 
@@ -524,99 +452,16 @@ export function createResumePaperMaps() {
 }
 
 /**
- * Procedural City of London Building Facade & Warm Lit-Window Emissive Maps
+ * High-Resolution Bondi Beach Panoramic Photo Texture (/textures/bondi-panorama.jpg)
+ * Loaded in SRGBColorSpace with ClampToEdgeWrapping and crisp anisotropy = 16.
  */
-export function createLondonFacadeMaps() {
-  const w = 256
-  const h = 512
-  const colorC = makeCanvas(w, h)
-  const emissiveC = makeCanvas(w, h)
-
-  colorC.ctx.fillStyle = '#5f6773'
-  colorC.ctx.fillRect(0, 0, w, h)
-  emissiveC.ctx.fillStyle = '#000000'
-  emissiveC.ctx.fillRect(0, 0, w, h)
-
-  const cols = 10
-  const rows = 26
-  const cellW = w / cols
-  const cellH = h / rows
-
-  for (let r = 1; r < rows - 1; r += 1) {
-    const floorBandLit = seededNoise(r * 13) > 0.42
-    for (let c = 0; c < cols; c += 1) {
-      const n = seededNoise(r * 31 + c * 17)
-      const x = c * cellW + 4
-      const y = r * cellH + 4
-      const rw = cellW - 8
-      const rh = cellH - 8
-
-      colorC.ctx.fillStyle = n > 0.5 ? '#46505e' : '#3a4350'
-      colorC.ctx.fillRect(x, y, rw, rh)
-
-      if (floorBandLit && n > 0.48) {
-        emissiveC.ctx.fillStyle =
-          n > 0.82 ? '#fff0cc' : n > 0.65 ? '#ffd699' : '#f2bd78'
-        emissiveC.ctx.fillRect(x + 1, y + 1, rw - 2, rh - 2)
-      }
-    }
-  }
-
-  return {
-    map: buildCanvasTexture(colorC.canvas, { srgb: true, wrap: true }),
-    emissiveMap: buildCanvasTexture(emissiveC.canvas, { srgb: true, wrap: true }),
-  }
-}
-
-/**
- * 30 St Mary Axe (The Gherkin) Diagrid & Spiral Window Emissive Maps
- */
-export function createGherkinDiagridMaps() {
-  const w = 512
-  const h = 512
-  const colorC = makeCanvas(w, h)
-  const emissiveC = makeCanvas(w, h)
-
-  colorC.ctx.fillStyle = '#536270'
-  colorC.ctx.fillRect(0, 0, w, h)
-  emissiveC.ctx.fillStyle = '#000000'
-  emissiveC.ctx.fillRect(0, 0, w, h)
-
-  colorC.ctx.strokeStyle = '#2d3742'
-  colorC.ctx.lineWidth = 18
-  for (let i = -2; i < 6; i += 1) {
-    colorC.ctx.beginPath()
-    colorC.ctx.moveTo(i * 128, 0)
-    colorC.ctx.lineTo(i * 128 + 320, h)
-    colorC.ctx.stroke()
-  }
-
-  colorC.ctx.strokeStyle = 'rgba(210, 222, 232, 0.35)'
-  colorC.ctx.lineWidth = 2.2
-  for (let i = -8; i < 16; i += 1) {
-    colorC.ctx.beginPath()
-    colorC.ctx.moveTo(i * 36, 0)
-    colorC.ctx.lineTo(i * 36 + 260, h)
-    colorC.ctx.stroke()
-
-    colorC.ctx.beginPath()
-    colorC.ctx.moveTo(i * 36, 0)
-    colorC.ctx.lineTo(i * 36 - 260, h)
-    colorC.ctx.stroke()
-  }
-
-  for (let r = 2; r < 22; r += 1) {
-    for (let c = 0; c < 18; c += 1) {
-      const n = seededNoise(r * 41 + c * 19)
-      if (n > 0.56) {
-        emissiveC.ctx.fillStyle = n > 0.8 ? '#ffe7ba' : '#f5c782'
-        emissiveC.ctx.fillRect(c * 28 + 6, r * 22 + 5, 16, 10)
-      }
-    }
-  }
-
-  return {
-    map: buildCanvasTexture(colorC.canvas, { srgb: true, wrap: true }),
-    emissiveMap: buildCanvasTexture(emissiveC.canvas, { srgb: true, wrap: true }),
-  }
+export function createBondiPanoramaMaps() {
+  const tex = sharedLoader.load('/textures/bondi-panorama.jpg')
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.ClampToEdgeWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.anisotropy = 16
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  return { map: tex }
 }

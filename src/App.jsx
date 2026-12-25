@@ -32,6 +32,7 @@ function LightingIcon({ modeId, isNight }) {
 
 export default function App() {
   const [activeScene, setActiveScene] = useState('desk')
+  const [laptopPhase, setLaptopPhase] = useState('closed') // 'closed' | 'opening' | 'booting' | 'ready' | 'powering-down'
   const [lightingMode, setLightingMode] = useState('auto')
   const [clockTick, setClockTick] = useState(() => new Date())
   const [timeToast, setTimeToast] = useState(null)
@@ -40,6 +41,7 @@ export default function App() {
 
   const screenOverlayRef = useRef(null)
   const toastTimerRef = useRef(null)
+  const powerDownTimerRef = useRef(null)
 
   // Refresh live Sydney clock every 30s when in Auto mode
   useEffect(() => {
@@ -55,6 +57,9 @@ export default function App() {
       if (toastTimerRef.current) {
         window.clearTimeout(toastTimerRef.current)
       }
+      if (powerDownTimerRef.current) {
+        window.clearTimeout(powerDownTimerRef.current)
+      }
     }
   }, [])
 
@@ -64,17 +69,54 @@ export default function App() {
   )
 
   const handleSelectScene = useCallback((nextScene) => {
+    if (powerDownTimerRef.current) {
+      window.clearTimeout(powerDownTimerRef.current)
+      powerDownTimerRef.current = null
+    }
     if (nextScene === 'resume') {
       setResumeZoom(false)
       setResumeScroll(-0.55)
+    }
+    if (nextScene === 'laptop') {
+      setLaptopPhase('opening')
+    } else {
+      setLaptopPhase('closed')
     }
     setActiveScene(nextScene)
   }, [])
 
   const handleBackToDesk = useCallback(() => {
+    if (activeScene === 'laptop') {
+      if (laptopPhase === 'powering-down') return
+      if (laptopPhase === 'opening') {
+        setLaptopPhase('closed')
+        setActiveScene('desk')
+        return
+      }
+      // Smooth ~200ms fade-to-black power-down before unmounting overlay and closing lid
+      setLaptopPhase('powering-down')
+      if (powerDownTimerRef.current) {
+        window.clearTimeout(powerDownTimerRef.current)
+      }
+      powerDownTimerRef.current = window.setTimeout(() => {
+        powerDownTimerRef.current = null
+        setLaptopPhase('closed')
+        setActiveScene('desk')
+      }, 215)
+      return
+    }
+
     setResumeZoom(false)
     setResumeScroll(-0.55)
     setActiveScene('desk')
+  }, [activeScene, laptopPhase])
+
+  const handleLaptopSettled = useCallback(() => {
+    setLaptopPhase((prev) => (prev === 'opening' ? 'booting' : prev))
+  }, [])
+
+  const handleBootComplete = useCallback(() => {
+    setLaptopPhase((prev) => (prev === 'booting' ? 'ready' : prev))
   }, [])
 
   const handleUpdateScreenRect = useCallback((rect) => {
@@ -89,8 +131,8 @@ export default function App() {
     el.style.top = `${rect.top}px`
     el.style.width = `${rect.width}px`
     el.style.height = `${rect.height}px`
-    el.style.opacity = rect.ready ? '1' : '0'
-    el.style.pointerEvents = rect.ready ? 'auto' : 'none'
+    el.style.opacity = rect.visible ? '1' : '0'
+    el.style.pointerEvents = rect.visible ? 'auto' : 'none'
   }, [])
 
   const handleToggleResumeZoom = useCallback(() => {
@@ -176,7 +218,9 @@ export default function App() {
       <div className="no-print h-full w-full">
         <DeskScene
           activeScene={activeScene}
+          laptopPhase={laptopPhase}
           lighting={lighting}
+          onLaptopSettled={handleLaptopSettled}
           onUpdateScreenRect={handleUpdateScreenRect}
           resumeZoom={resumeZoom}
           resumeScroll={resumeScroll}
@@ -191,6 +235,8 @@ export default function App() {
         {activeScene === 'laptop' && (
           <LaptopScene
             key="laptop"
+            laptopPhase={laptopPhase}
+            onBootComplete={handleBootComplete}
             screenOverlayRef={screenOverlayRef}
             onBackToDesk={handleBackToDesk}
           />
@@ -279,7 +325,12 @@ export default function App() {
                 modeId={lighting.modeId}
                 isNight={lighting.isNightPhase}
               />
+              <span className="font-semibold tracking-[0.08em] text-stone-700 uppercase">
+                Bondi Beach
+              </span>
+              <span className="text-stone-300">·</span>
               <span className="text-stone-500">Sydney</span>
+              <span className="text-stone-300">·</span>
               <span className="font-mono text-[11.5px] text-stone-800 tabular-nums">
                 {lighting.formattedClock}
               </span>

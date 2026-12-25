@@ -9,15 +9,14 @@ const SHEET_W = 0.62
 const SHEET_H = 0.876
 
 // Camera during resume pickup: pos [0, 1.52, 3.12] -> target [0, 0.88, 0]
-// Forward vector F = (0, -0.2009, -0.9796); Camera Up vector U = (0, 0.9796, -0.2009)
 const PICKUP_BASE_ROT_X = Math.PI / 2 - 0.2023
 const FULL_PAGE_POS = [0, 1.186, 1.494] // d = 1.66 (full page fits cleanly)
 const ZOOMED_BASE_POS = [0, 1.319, 2.14] // d = 1.00 (~1.65x closer read)
 
 const UNDER_SHEETS = [
-  { y: 0.003, rotY: -0.045, offsetX: -0.008, offsetZ: 0.006, color: '#ebe4d8' },
-  { y: 0.009, rotY: 0.028, offsetX: 0.006, offsetZ: -0.004, color: '#f0eae0' },
-  { y: 0.015, rotY: -0.018, offsetX: -0.003, offsetZ: 0.003, color: '#f4efe6' },
+  { y: 0.003, rotY: -0.045, offsetX: -0.008, offsetZ: 0.006, color: '#cbc4b6' },
+  { y: 0.009, rotY: 0.028, offsetX: 0.006, offsetZ: -0.004, color: '#d0c9bb' },
+  { y: 0.015, rotY: -0.018, offsetX: -0.003, offsetZ: 0.003, color: '#d4cebf' },
 ]
 
 export default function ResumeProp({
@@ -39,14 +38,15 @@ export default function ResumeProp({
   const scrimMeshRef = useRef(null)
   const readingLightRef = useRef(null)
 
-  const paperMaps = useProceduralMaps('resume-paper-hd-v2', createResumePaperMaps)
+  const paperMaps = useProceduralMaps('resume-paper-hd-v3', createResumePaperMaps)
 
   const restPos = [position[0], position[1] + 0.021, position[2]]
   const restRotY = rotation[1]
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
+
     if (topSheetRef.current) {
-      // Pan vertically along the camera's up vector when in Closer Read zoom mode
       const panShift = isZoomed ? scrollOffset * 0.25 : 0
       const targetX = isPickedUp
         ? isZoomed
@@ -55,17 +55,17 @@ export default function ResumeProp({
         : restPos[0]
       const targetY = isPickedUp
         ? (isZoomed ? ZOOMED_BASE_POS[1] + panShift * 0.9796 : FULL_PAGE_POS[1])
-        : restPos[1] + (isHovered ? 0.042 : 0)
+        : restPos[1] + (isHovered ? 0.04 : 0)
       const targetZ = isPickedUp
         ? (isZoomed ? ZOOMED_BASE_POS[2] - panShift * 0.2009 : FULL_PAGE_POS[2])
         : restPos[2]
 
-      // Gentle cursor-driven handheld tilt (±2° ≈ ±0.035 rad; gentler ±1° while zoomed in)
+      // Gentle cursor-driven handheld tilt (±2° full page; ±1° zoomed)
       const tiltAmp = isZoomed ? 0.016 : 0.035
       const targetRotX = isPickedUp
         ? PICKUP_BASE_ROT_X - state.pointer.y * tiltAmp
         : isHovered
-          ? 0.055
+          ? 0.05
           : 0
       const targetRotY = isPickedUp
         ? state.pointer.x * tiltAmp
@@ -73,10 +73,10 @@ export default function ResumeProp({
       const targetRotZ = isPickedUp
         ? -state.pointer.x * (tiltAmp * 0.4)
         : isHovered
-          ? -0.03
+          ? -0.025
           : 0
 
-      const speed = isPickedUp ? 7.2 : 7.5
+      const speed = isPickedUp ? 6.4 : 6.8
       topSheetRef.current.position.x = THREE.MathUtils.damp(
         topSheetRef.current.position.x,
         targetX,
@@ -122,29 +122,29 @@ export default function ResumeProp({
       const nextOpacity = THREE.MathUtils.damp(
         scrimMatRef.current.opacity,
         targetOpacity,
-        6.5,
+        6.2,
         delta,
       )
       scrimMatRef.current.opacity = nextOpacity < 0.005 ? 0 : nextOpacity
       scrimMeshRef.current.visible = scrimMatRef.current.opacity > 0.005
     }
 
-    // Soft room-matched matte reading fill (no glossy glare)
+    // Ultra-gentle, broad, evenly distributed night-only reading fill (0 during day so zero blowout!)
     if (readingLightRef.current) {
-      const targetIntensity = isPickedUp ? (isNightPhase ? 1.25 : 0.65) : 0
+      const targetIntensity = isPickedUp && isNightPhase ? 0.45 : 0
       const next = THREE.MathUtils.damp(
         readingLightRef.current.intensity,
         targetIntensity,
-        6,
+        5.5,
         delta,
       )
-      readingLightRef.current.intensity = next < 0.01 ? 0 : next
+      readingLightRef.current.intensity = next < 0.005 ? 0 : next
     }
   })
 
   return (
     <group>
-      {/* Underlying cream sheets remaining on the desk */}
+      {/* Underlying cotton sheets remaining on the desk */}
       <group
         position={position}
         rotation={rotation}
@@ -177,9 +177,9 @@ export default function ResumeProp({
           >
             <meshStandardMaterial
               color={sheet.color}
-              roughness={0.96}
+              roughness={1.0}
               metalness={0}
-              envMapIntensity={0.12}
+              envMapIntensity={0.08}
             />
           </RoundedBox>
         ))}
@@ -207,17 +207,17 @@ export default function ResumeProp({
         />
       </mesh>
 
-      {/* Soft room-matched handheld reading fill */}
+      {/* Broad, distant, night-only warm reading fill (no close hotspot; 0 during day) */}
       <pointLight
         ref={readingLightRef}
-        position={[0.16, 1.5, 2.48]}
+        position={[0, 1.65, 3.2]}
         intensity={0}
-        distance={3.6}
-        decay={2}
-        color={isNightPhase ? '#ffcf8f' : '#fff9f0'}
+        distance={7.5}
+        decay={1}
+        color="#ffd296"
       />
 
-      {/* Top Printed Resume Sheet — matte cotton paper, clickable to toggle Closer Read while lifted */}
+      {/* Top Printed Resume Sheet — true matte cotton (roughness 1.0, metalness 0, envMapIntensity 0.08) */}
       <group
         ref={topSheetRef}
         position={restPos}
@@ -246,7 +246,7 @@ export default function ResumeProp({
           }
         }}
       >
-        {/* True matte cotton paper sheet thickness (roughness 0.96, metalness 0, envMapIntensity 0.12) */}
+        {/* Warm matte cotton paper body */}
         <RoundedBox
           args={[SHEET_W, 0.004, SHEET_H]}
           radius={0.0015}
@@ -255,43 +255,43 @@ export default function ResumeProp({
           receiveShadow
         >
           <meshStandardMaterial
-            color="#f6f1e7"
-            roughness={0.96}
+            color="#d6d0c2"
+            roughness={1.0}
             metalness={0}
-            envMapIntensity={0.12}
+            envMapIntensity={0.08}
           />
         </RoundedBox>
 
-        {/* High-DPI (2048 × 2896, anisotropy = 16) true matte printed face */}
+        {/* High-DPI (2048 × 2896, anisotropy = 16) matte cotton printed face */}
         <mesh position={[0, 0.0024, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[SHEET_W - 0.008, SHEET_H - 0.008]} />
           <meshStandardMaterial
             map={paperMaps.map}
             bumpMap={paperMaps.bumpMap}
             bumpScale={0.0025}
-            roughness={0.96}
+            roughness={1.0}
             metalness={0}
-            envMapIntensity={0.12}
+            envMapIntensity={0.08}
           />
         </mesh>
 
-        {/* Shrunk brushed brass paperclip tucked cleanly into the top-left corner margin (never overlaps name) */}
-        <group position={[-0.268, 0.0038, -0.402]} rotation={[0, 0.08, 0]}>
-          <mesh position={[-0.007, 0, 0.011]} castShadow>
-            <boxGeometry args={[0.0032, 0.0028, 0.068]} />
-            <meshStandardMaterial color="#b08d57" roughness={0.28} metalness={0.85} />
+        {/* Compact brushed brass paperclip tucked strictly into the outer top-left margin */}
+        <group position={[-0.282, 0.0036, -0.412]} rotation={[0, 0.06, 0]}>
+          <mesh position={[-0.0052, 0, 0.008]} castShadow>
+            <boxGeometry args={[0.0024, 0.0022, 0.048]} />
+            <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[0.007, 0, 0.006]} castShadow>
-            <boxGeometry args={[0.0032, 0.0028, 0.058]} />
-            <meshStandardMaterial color="#b08d57" roughness={0.28} metalness={0.85} />
+          <mesh position={[0.0052, 0, 0.004]} castShadow>
+            <boxGeometry args={[0.0024, 0.0022, 0.04]} />
+            <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[0, 0, -0.022]} castShadow>
-            <boxGeometry args={[0.017, 0.0028, 0.0032]} />
-            <meshStandardMaterial color="#b08d57" roughness={0.28} metalness={0.85} />
+          <mesh position={[0, 0, -0.016]} castShadow>
+            <boxGeometry args={[0.0128, 0.0022, 0.0024]} />
+            <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[-0.002, 0, 0.044]} castShadow>
-            <boxGeometry args={[0.013, 0.0028, 0.0032]} />
-            <meshStandardMaterial color="#b08d57" roughness={0.28} metalness={0.85} />
+          <mesh position={[-0.0015, 0, 0.031]} castShadow>
+            <boxGeometry args={[0.0098, 0.0022, 0.0024]} />
+            <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
         </group>
       </group>

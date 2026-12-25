@@ -15,7 +15,9 @@ const DOLLY_DURATION_MS = 420
 export default function DeskScene({
   onSelectScene,
   activeScene,
+  laptopPhase,
   lighting,
+  onLaptopSettled,
   onUpdateScreenRect,
   resumeZoom,
   resumeScroll,
@@ -113,9 +115,11 @@ export default function DeskScene({
         lighting={lighting}
         interactive={isInteractive}
         isLaptopOpen={isLaptopOpen}
+        laptopPhase={laptopPhase}
         isResumePickedUp={isResumePickedUp}
         resumeZoom={resumeZoom}
         resumeScroll={resumeScroll}
+        onLaptopSettled={onLaptopSettled}
         onUpdateScreenRect={onUpdateScreenRect}
         onHoverChange={handleHoverChange}
         onSelectProp={handleSelectProp}

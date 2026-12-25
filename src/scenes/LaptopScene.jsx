@@ -10,16 +10,24 @@ import QuickTimeApp from '../apps/QuickTimeApp'
 import SettingsApp from '../apps/SettingsApp'
 import TerminalApp from '../apps/TerminalApp'
 import TrashApp from '../apps/TrashApp'
+import BootScreen from '../os/BootScreen'
 import DesktopShell from '../os/DesktopShell'
 
 /**
- * Live 3D-Attached Laptop OS Overlay:
- * - No opaque blurred modal backdrop — the live 3D brushed-metal bezel, keyboard lip,
- *   cherry wood desk, lantern glow, and window stay visible around all edges.
- * - `screenOverlayRef` is positioned every frame by LaptopProp's 3D->2D corner projection
- *   so the interactive macOS Desktop Shell sits razor-sharp inside the physical 3D screen.
+ * Live 3D-Attached Laptop OS Overlay with Pear Boot Sequence & Power-Down:
+ * - Pre-mounts DesktopShell underneath so saved localStorage wallpaper, MenuBar, Icons,
+ *   and Dock are already rendered when BootScreen crossfades out.
+ * - Starts on solid #0a0b0d black matching the 3D powered-off obsidian screen glass
+ *   for an invisible WebGL-to-DOM handoff.
+ * - Blocks clicks on the desktop until laptopPhase === 'ready'.
+ * - Fades cleanly to solid #0a0b0d black (~200ms) on exit before closing the lid.
  */
-export default function LaptopScene({ onBackToDesk, screenOverlayRef }) {
+export default function LaptopScene({
+  laptopPhase,
+  onBootComplete,
+  onBackToDesk,
+  screenOverlayRef,
+}) {
   const renderApp = useCallback((win, bounds) => {
     switch (win.appId) {
       case 'finder':
@@ -53,15 +61,19 @@ export default function LaptopScene({ onBackToDesk, screenOverlayRef }) {
     }
   }, [])
 
+  const isPoweringDown = laptopPhase === 'powering-down'
+  const isBooting = laptopPhase === 'booting'
+  const isReady = laptopPhase === 'ready'
+
   return (
     <div className="no-print pointer-events-none fixed inset-0 z-30">
       {/* Single understated white pill button in the top-left corner */}
       <motion.button
         type="button"
         initial={{ opacity: 0, y: -6 }}
-        animate={{ opacity: 1, y: 0 }}
+        animate={{ opacity: isPoweringDown ? 0 : 1, y: 0 }}
         exit={{ opacity: 0, y: -6 }}
-        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         onClick={onBackToDesk}
         className="pointer-events-auto fixed top-5 left-5 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-900/10 bg-white/92 px-3.5 py-1.5 text-xs font-medium text-stone-800 shadow-[0_6px_18px_rgba(32,22,14,0.16)] backdrop-blur-md transition hover:bg-white hover:text-stone-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-800/30"
       >
@@ -69,18 +81,42 @@ export default function LaptopScene({ onBackToDesk, screenOverlayRef }) {
         <span>Back to desk</span>
       </motion.button>
 
-      {/* Razor-sharp DOM Desktop Shell projected directly into the physical 3D laptop display */}
+      {/* Projected DOM viewport locked to the 3D laptop display screen corners */}
       <div
         ref={screenOverlayRef}
         data-slot="os-viewport"
         style={{
           opacity: 0,
           pointerEvents: 'none',
-          transition: 'opacity 180ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className="fixed overflow-hidden rounded-[6px] bg-[#efe6da] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.2)]"
+        className="fixed overflow-hidden rounded-[6px] bg-[#0a0b0d]"
       >
-        <DesktopShell renderApp={renderApp} />
+        {/* Pre-mounted DesktopShell (non-interactive until Pear boot crossfade completes) */}
+        <div
+          className={`h-full w-full ${
+            isReady ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          <DesktopShell renderApp={renderApp} />
+        </div>
+
+        {/* Solid #0a0b0d cover while opening (ensures invisible WebGL -> DOM swap) */}
+        {laptopPhase === 'opening' && (
+          <div className="absolute inset-0 z-50 bg-[#0a0b0d]" />
+        )}
+
+        {/* Crisp ~1.45s Pear Boot Sequence */}
+        {isBooting && <BootScreen onComplete={onBootComplete} />}
+
+        {/* Smooth 200ms fade-to-black power-down veil on exit */}
+        {isPoweringDown && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 z-50 bg-[#0a0b0d]"
+          />
+        )}
       </div>
     </div>
   )

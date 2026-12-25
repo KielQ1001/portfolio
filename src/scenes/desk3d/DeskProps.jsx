@@ -258,6 +258,8 @@ export function PottedPlantProp({
 
 /**
  * 4. Interactive Stationery Supplies (Right Front Desk — opens Contact Card)
+ * Uses a single static, padded Box3 hitbox with raycasting disabled on all child meshes
+ * so hovering anywhere over the pencils/cup never flickers EMAIL ME.
  */
 export function StationeryProp({
   position = [1.52, 0, 0.28],
@@ -268,54 +270,85 @@ export function StationeryProp({
   interactive = true,
 }) {
   const { scene } = useGLTF(MODEL_PATHS.stationery)
-  const groupRef = useRef(null)
+  const liftGroupRef = useRef(null)
 
-  const model = useMemo(
-    () =>
-      normalizeGltfScene(scene, {
-        targetWidth: 0.4,
-        align: 'desk',
-        envMapIntensity: 0.5,
-      }),
-    [scene],
-  )
+  const { model, hitboxSize, hitboxCenter } = useMemo(() => {
+    const normalized = normalizeGltfScene(scene, {
+      targetWidth: 0.4,
+      align: 'desk',
+      envMapIntensity: 0.5,
+    })
 
-  useFrame((_state, delta) => {
-    if (!groupRef.current) return
-    const targetY = position[1] + (isHovered ? 0.026 : 0)
+    // Disable raycasting on all individual pencil/eraser/cup child meshes
+    const noopRaycast = () => null
+    normalized.traverse((child) => {
+      if (child.isMesh) {
+        child.raycast = noopRaycast
+      }
+    })
+
+    normalized.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(normalized)
+    const size = new THREE.Vector3()
+    const center = new THREE.Vector3()
+    box.getSize(size)
+    box.getCenter(center)
+
+    // Add ~15% padding around the pencils and cup for a rock-solid hover envelope
+    return {
+      model: normalized,
+      hitboxSize: [
+        Math.max(0.12, size.x * 1.15),
+        Math.max(0.12, size.y * 1.15),
+        Math.max(0.12, size.z * 1.15),
+      ],
+      hitboxCenter: [center.x, center.y, center.z],
+    }
+  }, [scene])
+
+  useFrame((_state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
+    if (!liftGroupRef.current) return
+    const targetY = isHovered ? 0.024 : 0
     const targetScale = isHovered ? 1.03 : 1.0
-    groupRef.current.position.y = THREE.MathUtils.damp(
-      groupRef.current.position.y,
+    liftGroupRef.current.position.y = THREE.MathUtils.damp(
+      liftGroupRef.current.position.y,
       targetY,
-      8,
+      7.5,
       delta,
     )
-    const s = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, delta)
-    groupRef.current.scale.setScalar(s)
+    const s = THREE.MathUtils.damp(liftGroupRef.current.scale.x, targetScale, 7.5, delta)
+    liftGroupRef.current.scale.setScalar(s)
   })
 
   return (
-    <group
-      ref={groupRef}
-      position={position}
-      rotation={rotation}
-      onPointerOver={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.('contact')
-      }}
-      onPointerOut={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.(null)
-      }}
-      onClick={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onSelect?.('contact')
-      }}
-    >
-      <primitive object={model} />
+    <group position={position} rotation={rotation}>
+      {/* Static padded invisible hitbox owning pointer events */}
+      {interactive && (
+        <mesh
+          position={hitboxCenter}
+          onPointerOver={(event) => {
+            event.stopPropagation()
+            onHoverChange?.('contact')
+          }}
+          onPointerOut={(event) => {
+            event.stopPropagation()
+            onHoverChange?.(null)
+          }}
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect?.('contact')
+          }}
+        >
+          <boxGeometry args={hitboxSize} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
+      {/* Animated visual mesh group (raycast disabled on all children) */}
+      <group ref={liftGroupRef}>
+        <primitive object={model} />
+      </group>
     </group>
   )
 }

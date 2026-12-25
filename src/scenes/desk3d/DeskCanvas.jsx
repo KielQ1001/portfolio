@@ -15,7 +15,7 @@ import {
   WallClockProp,
 } from './DeskProps'
 import LaptopProp from './LaptopProp'
-import LondonSkyline from './LondonSkyline'
+import BondiCoastline from './BondiCoastline'
 import ResumeProp from './ResumeProp'
 import WindowProp from './WindowProp'
 
@@ -38,9 +38,11 @@ export default function DeskCanvas({
   lighting,
   interactive,
   isLaptopOpen,
+  laptopPhase,
   isResumePickedUp,
   resumeZoom,
   resumeScroll,
+  onLaptopSettled,
   onUpdateScreenRect,
   onHoverChange,
   onSelectProp,
@@ -67,7 +69,7 @@ export default function DeskCanvas({
       className="h-full w-full"
     >
       <color attach="background" args={[lighting.skyHorizon]} />
-      <fog attach="fog" args={[lighting.fogColor, 18, 92]} />
+      <fog attach="fog" args={[lighting.fogColor, 24, 108]} />
 
       <FogController fogColor={lighting.fogColor} />
 
@@ -160,12 +162,13 @@ export default function DeskCanvas({
       <CameraRig cameraGoal={cameraGoal} />
 
       <Suspense fallback={null}>
-        <LondonSkyline lighting={lighting} />
+        <BondiCoastline lighting={lighting} />
 
         <AmbientProps />
 
         <WindowProp
           isHovered={hoveredTarget === 'windowView'}
+          isNightPhase={lighting.isNightPhase}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
@@ -195,7 +198,8 @@ export default function DeskCanvas({
         <LaptopProp
           isHovered={hoveredTarget === 'laptop'}
           isOpen={isLaptopOpen}
-          isNightPhase={lighting.isNightPhase}
+          laptopPhase={laptopPhase}
+          onLaptopSettled={onLaptopSettled}
           onUpdateScreenRect={onUpdateScreenRect}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
@@ -216,10 +220,10 @@ export default function DeskCanvas({
         />
       </Suspense>
 
-      {/* Post-processing: subtle N8AO + tightly thresholded Bloom + ACES Filmic ToneMapping */}
+      {/* Post-processing: subtle N8AO + tightly thresholded Bloom (1.45 so paper never blooms) + ACES Filmic */}
       <EffectComposer multisampling={4}>
         <N8AO aoRadius={0.4} intensity={1.3} distanceFalloff={1.0} />
-        <Bloom intensity={0.3} luminanceThreshold={1.15} mipmapBlur />
+        <Bloom intensity={0.3} luminanceThreshold={1.45} mipmapBlur />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       </EffectComposer>
     </Canvas>

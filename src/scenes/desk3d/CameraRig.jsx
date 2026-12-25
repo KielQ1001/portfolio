@@ -24,9 +24,10 @@ const CAMERA_PRESETS = {
     target: [0.22, 0.46, 0.04],
   },
   windowView: {
-    // Dollies right up to the smoke-veneer London sash window overlooking the live 3D skyline
-    position: [0, 1.44, -0.44],
-    target: [0, 1.1, -36],
+    // Dollies smoothly right up to the unobstructed lower sash pane framing Bondi Beach
+    // cleanly with only the subtle outer smoke-veneer trim visible at the edges
+    position: [0, 1.24, 0.58],
+    target: [0, 1.05, -22.0],
   },
 }
 
@@ -35,7 +36,8 @@ export default function CameraRig({ cameraGoal }) {
   const currentPos = useRef(new THREE.Vector3(...CAMERA_PRESETS.desk.position))
   const currentTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.desk.target))
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
     const preset = CAMERA_PRESETS[cameraGoal] || CAMERA_PRESETS.desk
     const isResting = cameraGoal === 'desk'
     const isWindow = cameraGoal === 'windowView'
