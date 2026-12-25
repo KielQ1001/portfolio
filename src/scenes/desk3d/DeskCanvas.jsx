@@ -1,36 +1,23 @@
-import { Suspense, useMemo } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Suspense } from 'react'
+import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import AmbientProps from './AmbientProps'
+import BondiCoastline from './BondiCoastline'
 import CameraRig from './CameraRig'
 import {
-  BronzeWhaleProp,
-  LanternProp,
+  DeskLampProp,
+  FidgetSpinnerProp,
+  PenProp,
   PictureFrameProp,
   PottedPlantProp,
-  StationeryProp,
   WallClockProp,
 } from './DeskProps'
 import LaptopProp from './LaptopProp'
-import BondiCoastline from './BondiCoastline'
 import ResumeProp from './ResumeProp'
 import WindowProp from './WindowProp'
-
-function FogController({ fogColor }) {
-  const targetFog = useMemo(() => new THREE.Color(), [])
-
-  useFrame((state, delta) => {
-    if (state.scene.fog) {
-      targetFog.set(fogColor)
-      state.scene.fog.color.lerp(targetFog, Math.min(1, delta * 4))
-    }
-  })
-
-  return null
-}
 
 export default function DeskCanvas({
   cameraGoal,
@@ -69,9 +56,6 @@ export default function DeskCanvas({
       className="h-full w-full"
     >
       <color attach="background" args={[lighting.skyHorizon]} />
-      <fog attach="fog" args={[lighting.fogColor, 24, 108]} />
-
-      <FogController fogColor={lighting.fogColor} />
 
       {/* Exterior Directional Sunlight / Moonlight positioned OUTSIDE the open sash window */}
       <directionalLight
@@ -91,7 +75,7 @@ export default function DeskCanvas({
         shadow-radius={3.5}
       />
 
-      {/* Soft indoor bounce from the window aperture (subsides at night so lantern dominates) */}
+      {/* Soft indoor bounce from the window aperture (subsides at night so desk lamp dominates) */}
       <directionalLight
         position={[0.6, 2.2, 3.4]}
         intensity={lighting.isNightPhase ? 0.06 : 0.36}
@@ -168,15 +152,14 @@ export default function DeskCanvas({
 
         <WindowProp
           isHovered={hoveredTarget === 'windowView'}
-          isNightPhase={lighting.isNightPhase}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
         />
 
-        {/* Loaded & Box3-normalized GLTF Desk & Wall Props */}
-        <LanternProp lighting={lighting} />
-        <BronzeWhaleProp />
+        {/* Loaded & Box3-normalized GLTF/GLB Desk & Wall Props */}
+        <DeskLampProp lighting={lighting} />
+        <FidgetSpinnerProp interactive={interactive} />
         <PottedPlantProp />
         <PictureFrameProp />
 
@@ -188,7 +171,7 @@ export default function DeskCanvas({
           interactive={interactive}
         />
 
-        <StationeryProp
+        <PenProp
           isHovered={hoveredTarget === 'contact'}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
@@ -220,7 +203,7 @@ export default function DeskCanvas({
         />
       </Suspense>
 
-      {/* Post-processing: subtle N8AO + tightly thresholded Bloom (1.45 so paper never blooms) + ACES Filmic */}
+      {/* Post-processing: subtle N8AO + tightly thresholded Bloom (1.45) + ACES Filmic */}
       <EffectComposer multisampling={4}>
         <N8AO aoRadius={0.4} intensity={1.3} distanceFalloff={1.0} />
         <Bloom intensity={0.3} luminanceThreshold={1.45} mipmapBlur />

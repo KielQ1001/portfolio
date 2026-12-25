@@ -4,10 +4,10 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 
 const MODEL_PATHS = {
-  lantern: '/models/Lantern_01_1k/Lantern_01_1k.gltf',
-  whale: '/models/bronze_whale_statue_1k/bronze_whale_statue_1k.gltf',
+  deskLamp: '/models/desk_lamp.glb',
+  fidgetSpinner: '/models/fidget_spinner__hand_spinner/scene.gltf',
   plant: '/models/potted_plant_04_1k/potted_plant_04_1k.gltf',
-  stationery: '/models/stationery_supplies_1k/stationery_supplies_1k.gltf',
+  pen: '/models/the_pen.glb',
   frame: '/models/fancy_picture_frame_01_1k/fancy_picture_frame_01_1k.gltf',
   clock: '/models/wall_clock_1k/wall_clock_1k.gltf',
 }
@@ -15,7 +15,7 @@ const MODEL_PATHS = {
 Object.values(MODEL_PATHS).forEach((path) => useGLTF.preload(path))
 
 /**
- * Clones a loaded GLTF scene, computes its exact THREE.Box3, scales proportionally,
+ * Clones a loaded GLTF/GLB scene, computes its exact THREE.Box3, scales proportionally,
  * aligns it flush to the tabletop (min.y === 0) or wall (min.z === 0), and enables shadows.
  */
 function normalizeGltfScene(
@@ -79,46 +79,33 @@ function normalizeGltfScene(
 }
 
 /**
- * 1. Lantern Prop (Left Rear Desk)
- * Strict Rule: Zero light during daylight; warm 2700K soft-penumbra pool + glowing glass/filament at dusk/night.
+ * 1. Desk Lamp Prop (/models/desk_lamp.glb — Left Rear Desk)
+ * Strict Rule: Zero light during daylight; warm 2700K soft-penumbra pool at dusk/night.
  */
-export function LanternProp({ position = [-1.88, 0, -0.46], rotation = [0, 0.42, 0], lighting }) {
-  const { scene } = useGLTF(MODEL_PATHS.lantern)
+export function DeskLampProp({
+  position = [-1.84, 0, -0.44],
+  rotation = [0, 0.55, 0],
+  lighting,
+}) {
+  const { scene } = useGLTF(MODEL_PATHS.deskLamp)
   const spotLightRef = useRef(null)
   const pointLightRef = useRef(null)
-  const filamentMatRef = useRef(null)
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
 
-  const { model, glassMaterials } = useMemo(() => {
-    const normalized = normalizeGltfScene(scene, {
-      targetHeight: 0.5,
-      align: 'desk',
-      envMapIntensity: 0.65,
-    })
+  const model = useMemo(
+    () =>
+      normalizeGltfScene(scene, {
+        targetHeight: 0.62,
+        align: 'desk',
+        envMapIntensity: 0.55,
+      }),
+    [scene],
+  )
 
-    const foundGlass = []
-    normalized.traverse((child) => {
-      if (!child.isMesh || !child.material) return
-      const name = `${child.name} ${child.material.name || ''}`.toLowerCase()
-      if (name.includes('glass')) {
-        child.castShadow = false
-        child.material.transparent = true
-        child.material.opacity = 0.42
-        child.material.roughness = 0.18
-        child.material.emissive = new THREE.Color('#ffbe6b')
-        child.material.emissiveIntensity = 0
-        foundGlass.push(child.material)
-      }
-    })
-
-    return { model: normalized, glassMaterials: foundGlass }
-  }, [scene])
-
-  useFrame((_state, delta) => {
+  useFrame((_state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
     const targetPoint = lighting.lanternPointIntensity
     const targetSpot = lighting.lanternSpotIntensity
-    const targetGlass = lighting.lanternGlassEmissive
-    const targetFilament = lighting.lanternFilamentEmissive
 
     if (pointLightRef.current) {
       const next = THREE.MathUtils.damp(
@@ -139,47 +126,18 @@ export function LanternProp({ position = [-1.88, 0, -0.46], rotation = [0, 0.42,
       )
       spotLightRef.current.intensity = targetSpot === 0 && next < 0.01 ? 0 : next
     }
-
-    if (filamentMatRef.current) {
-      const next = THREE.MathUtils.damp(
-        filamentMatRef.current.emissiveIntensity,
-        targetFilament,
-        7,
-        delta,
-      )
-      filamentMatRef.current.emissiveIntensity =
-        targetFilament === 0 && next < 0.01 ? 0 : next
-    }
-
-    glassMaterials.forEach((mat) => {
-      const next = THREE.MathUtils.damp(mat.emissiveIntensity, targetGlass, 7, delta)
-      mat.emissiveIntensity = targetGlass === 0 && next < 0.005 ? 0 : next
-    })
   })
 
   return (
     <group>
       <group position={position} rotation={rotation}>
         <primitive object={model} />
-
-        {/* Subtle inner filament core inside the lantern glass (unlit during day; warm 2700K bloom at night) */}
-        <mesh position={[0, 0.21, 0]}>
-          <sphereGeometry args={[0.022, 16, 16]} />
-          <meshStandardMaterial
-            ref={filamentMatRef}
-            color="#3a332b"
-            emissive="#ffd28e"
-            emissiveIntensity={lighting.lanternFilamentEmissive}
-            roughness={0.4}
-            toneMapped={false}
-          />
-        </mesh>
       </group>
 
-      {/* Soft-penumbra 2700K localized lantern lighting (decay = 2, no harsh wood/paper hotspot) */}
+      {/* Soft-penumbra 2700K localized desk lamp lighting (strictly 0 during day, decay = 2) */}
       <pointLight
         ref={pointLightRef}
-        position={[position[0] + 0.08, 0.34, position[2] + 0.08]}
+        position={[position[0] + 0.16, 0.48, position[2] + 0.14]}
         color="#ffca84"
         intensity={lighting.lanternPointIntensity}
         distance={4.6}
@@ -189,11 +147,11 @@ export function LanternProp({ position = [-1.88, 0, -0.46], rotation = [0, 0.42,
       <primitive object={spotTarget} position={[-0.78, 0, 0.16]} />
       <spotLight
         ref={spotLightRef}
-        position={[position[0] + 0.12, 0.56, position[2] + 0.1]}
+        position={[position[0] + 0.18, 0.58, position[2] + 0.16]}
         target={spotTarget}
         color="#ffc880"
         intensity={lighting.lanternSpotIntensity}
-        distance={5.5}
+        distance={5.6}
         angle={0.95}
         penumbra={0.85}
         decay={2}
@@ -207,26 +165,80 @@ export function LanternProp({ position = [-1.88, 0, -0.46], rotation = [0, 0.42,
 }
 
 /**
- * 2. Bronze Whale Statue (Left Desk beside Resume Stack)
+ * 2. Fidget Spinner (/models/fidget_spinner__hand_spinner/scene.gltf — Left Desk beside Resume)
+ * Click to give it a satisfying damped spin!
  */
-export function BronzeWhaleProp({
-  position = [-1.28, 0, -0.44],
-  rotation = [0, 0.58, 0],
+export function FidgetSpinnerProp({
+  position = [-1.28, 0, -0.38],
+  rotation = [0, 0.42, 0],
+  interactive = true,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.whale)
-  const model = useMemo(
-    () =>
-      normalizeGltfScene(scene, {
-        targetHeight: 0.24,
-        align: 'desk',
-        envMapIntensity: 0.72,
-      }),
-    [scene],
-  )
+  const { scene } = useGLTF(MODEL_PATHS.fidgetSpinner)
+  const spinRef = useRef(null)
+  const spinVelocityRef = useRef(0)
+
+  const { model, hitboxSize, hitboxCenter } = useMemo(() => {
+    const normalized = normalizeGltfScene(scene, {
+      targetWidth: 0.24,
+      align: 'desk',
+      envMapIntensity: 0.65,
+    })
+
+    const noopRaycast = () => null
+    normalized.traverse((child) => {
+      if (child.isMesh) {
+        child.raycast = noopRaycast
+      }
+    })
+
+    normalized.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(normalized)
+    const size = new THREE.Vector3()
+    const center = new THREE.Vector3()
+    box.getSize(size)
+    box.getCenter(center)
+
+    return {
+      model: normalized,
+      hitboxSize: [
+        Math.max(0.18, size.x * 1.15),
+        Math.max(0.08, size.y * 1.4),
+        Math.max(0.18, size.z * 1.15),
+      ],
+      hitboxCenter: [center.x, center.y, center.z],
+    }
+  }, [scene])
+
+  useFrame((_state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
+    if (spinRef.current && spinVelocityRef.current > 0.01) {
+      spinRef.current.rotation.y += spinVelocityRef.current * delta
+      spinVelocityRef.current = THREE.MathUtils.damp(
+        spinVelocityRef.current,
+        0,
+        1.4,
+        delta,
+      )
+    }
+  })
 
   return (
     <group position={position} rotation={rotation}>
-      <primitive object={model} />
+      {interactive && (
+        <mesh
+          position={hitboxCenter}
+          onClick={(event) => {
+            event.stopPropagation()
+            spinVelocityRef.current = Math.min(28, spinVelocityRef.current + 14)
+          }}
+        >
+          <boxGeometry args={hitboxSize} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+      <group ref={spinRef}>
+        <primitive object={model} />
+      </group>
     </group>
   )
 }
@@ -257,29 +269,28 @@ export function PottedPlantProp({
 }
 
 /**
- * 4. Interactive Stationery Supplies (Right Front Desk — opens Contact Card)
- * Uses a single static, padded Box3 hitbox with raycasting disabled on all child meshes
- * so hovering anywhere over the pencils/cup never flickers EMAIL ME.
+ * 4. Interactive Executive Pen (/models/the_pen.glb — Right Front Desk, opens Contact Card)
+ * Uses a single static, generously padded Box3 hitbox with raycasting disabled on all child meshes
+ * so hovering anywhere over the pen maintains a rock-solid EMAIL ME state with zero flicker.
  */
-export function StationeryProp({
-  position = [1.52, 0, 0.28],
-  rotation = [0, -0.36, 0],
+export function PenProp({
+  position = [1.5, 0, 0.28],
+  rotation = [0, -0.44, 0],
   isHovered = false,
   onHoverChange,
   onSelect,
   interactive = true,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.stationery)
+  const { scene } = useGLTF(MODEL_PATHS.pen)
   const liftGroupRef = useRef(null)
 
   const { model, hitboxSize, hitboxCenter } = useMemo(() => {
     const normalized = normalizeGltfScene(scene, {
-      targetWidth: 0.4,
+      targetWidth: 0.38,
       align: 'desk',
-      envMapIntensity: 0.5,
+      envMapIntensity: 0.72,
     })
 
-    // Disable raycasting on all individual pencil/eraser/cup child meshes
     const noopRaycast = () => null
     normalized.traverse((child) => {
       if (child.isMesh) {
@@ -294,23 +305,23 @@ export function StationeryProp({
     box.getSize(size)
     box.getCenter(center)
 
-    // Add ~15% padding around the pencils and cup for a rock-solid hover envelope
+    // Generous padded hover envelope around the slim pen so hover never flickers
     return {
       model: normalized,
       hitboxSize: [
-        Math.max(0.12, size.x * 1.15),
-        Math.max(0.12, size.y * 1.15),
-        Math.max(0.12, size.z * 1.15),
+        Math.max(0.42, size.x * 1.2),
+        Math.max(0.11, size.y * 2.5),
+        Math.max(0.14, size.z * 2.5),
       ],
-      hitboxCenter: [center.x, center.y, center.z],
+      hitboxCenter: [center.x, Math.max(0.05, center.y), center.z],
     }
   }, [scene])
 
   useFrame((_state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
     if (!liftGroupRef.current) return
-    const targetY = isHovered ? 0.024 : 0
-    const targetScale = isHovered ? 1.03 : 1.0
+    const targetY = isHovered ? 0.022 : 0
+    const targetScale = isHovered ? 1.04 : 1.0
     liftGroupRef.current.position.y = THREE.MathUtils.damp(
       liftGroupRef.current.position.y,
       targetY,
@@ -323,7 +334,6 @@ export function StationeryProp({
 
   return (
     <group position={position} rotation={rotation}>
-      {/* Static padded invisible hitbox owning pointer events */}
       {interactive && (
         <mesh
           position={hitboxCenter}
@@ -345,7 +355,6 @@ export function StationeryProp({
         </mesh>
       )}
 
-      {/* Animated visual mesh group (raycast disabled on all children) */}
       <group ref={liftGroupRef}>
         <primitive object={model} />
       </group>
@@ -414,7 +423,8 @@ export function WallClockProp({
     handsRef.current = { hour, minute, second }
   }, [model])
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05)
     if (groupRef.current) {
       const targetScale = isHovered ? 1.04 : 1.0
       const next = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, delta)
