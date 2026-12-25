@@ -1,4 +1,4 @@
-const EMAIL = 'alex.rivera@example.dev'
+const EMAIL = 'klquinn12@gmail.com'
 
 export const contactData = {
   heading: 'Email me',

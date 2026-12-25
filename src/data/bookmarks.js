@@ -1,30 +1,30 @@
 export const bookmarks = [
   {
     id: 'github',
-    domain: 'github.com/alexrivera-dev',
-    url: 'https://github.com/alexrivera-dev',
-    title: 'GitHub — Alex Rivera',
-    subtitle: 'Open-source UI systems, motion tools, and creative frontend experiments.',
+    domain: 'github.com/KielQ1001',
+    url: 'https://github.com/KielQ1001',
+    title: 'GitHub — Kiel Quinn',
+    subtitle: 'Multi-tenant Full-stack Apps, AI Automation and Projects for Fun',
     category: 'Code',
     accentBg: 'bg-stone-900',
     accentSoft: 'bg-stone-100 text-stone-700 border-stone-200',
     dotColor: '#292524',
     previewLayout: 'profile',
     stats: [
-      { label: 'Public Repos', value: '38' },
-      { label: 'Primary Stack', value: 'React · TS' },
+      { label: 'Public Repos', value: '5' },
+      { label: 'Primary Stack', value: 'React · Node.js · MongoDB' },
       { label: 'Focus', value: 'UI Systems' },
     ],
     featuredItems: [
       {
         name: 'portfolio-os',
         detail: 'Sunlit 3D studio desk & light-mode macOS portfolio shell',
-        meta: 'JavaScript · R3F',
+        meta: 'React.js · R3F',
       },
       {
-        name: 'prism-keyframes',
-        detail: 'Interactive spring & damp curve exporter for Framer Motion',
-        meta: 'TypeScript · Canvas',
+        name: 'WiseTickets',
+        detail: 'Multi-tenant issue tracking application',
+        meta: 'React ',
       },
       {
         name: 'fieldnotes-engine',
