@@ -41,7 +41,7 @@ export default function ContactCard({ onClose }) {
             'radial-gradient(rgba(120, 102, 82, 0.045) 1px, transparent 0)',
           backgroundSize: '14px 14px',
         }}
-        className="w-full max-w-[356px] rounded-[4px] border border-[#e6dfd4] bg-[#f7f5f0] px-8 py-7 text-[#26221e] shadow-[0_24px_64px_rgba(18,12,8,0.34),0_4px_14px_rgba(18,12,8,0.14)] select-none"
+        className="w-full max-w-89 rounded-sm border border-[#e6dfd4] bg-[#f7f5f0] px-8 py-7 text-[#26221e] shadow-[0_24px_64px_rgba(18,12,8,0.34),0_4px_14px_rgba(18,12,8,0.14)] select-none"
       >
         {/* Script / handwritten heading matching the warm stationery aesthetic */}
         <h2
@@ -65,7 +65,7 @@ export default function ContactCard({ onClose }) {
             href={contactData.gmailUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group -mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/[0.04]"
+            className="group -mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/4"
           >
             <span>Gmail</span>
             <ArrowUpRight
@@ -78,7 +78,7 @@ export default function ContactCard({ onClose }) {
             href={contactData.outlookUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group -mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/[0.04]"
+            className="group -mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/4"
           >
             <span>Outlook</span>
             <ArrowUpRight
@@ -89,7 +89,7 @@ export default function ContactCard({ onClose }) {
 
           <a
             href={contactData.mailtoUrl}
-            className="-mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/[0.04]"
+            className="-mx-2 flex items-center justify-between rounded px-2 py-2.5 text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/4"
           >
             <span>Mail app</span>
           </a>
@@ -100,7 +100,7 @@ export default function ContactCard({ onClose }) {
         <button
           type="button"
           onClick={handleCopy}
-          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between rounded px-2 py-2.5 text-left text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50"
+          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between rounded px-2 py-2.5 text-left text-[16px] font-normal text-[#26221e] transition-colors hover:bg-stone-900/4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50"
         >
           <span>{copied ? 'Copied' : 'Copy address'}</span>
           {copied && <Check className="h-4 w-4 text-[#5e7356]" strokeWidth={2} />}

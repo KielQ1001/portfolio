@@ -9,23 +9,23 @@ export const filesystemFolders = [
         id: 'about-bio',
         title: 'Welcome & Bio',
         date: 'Updated 2026',
-        role: 'Full-Stack Software Engineer & UI Systems Builder',
-        tags: ['Profile', 'San Francisco', 'Open to Remote'],
+        role: 'Aspiring Software Engineer',
+        tags: ['Profile', 'Sydney', 'Open to Remote'],
         summary:
-          'Product-minded software engineer with 5+ years of experience designing fast, tactile web applications, component libraries, and creative developer tools.',
+          'Product-minded software engineer with 1.5 years of experience designing fast and tactile web applications.',
         body: [
-          'Hi — I’m Alex Rivera. I specialize in turning complex workflows into calm, responsive interfaces where motion explains spatial hierarchy and performance feels effortless.',
-          'Over the past five years I’ve led frontend architecture and design-system engineering across studio-grade creative tools and collaborative workspaces, partnering tightly with product designers and backend engineers from early prototype to production launch.',
+          "Hi — I’m Kiel Quinn. I am self-taught junior software engineer boldy trying to break into this competitive market",
+          "Over the past 2 years I’ve spent every spare moment learning to program through self-lead online courses and real-world projects. During my learning I've used lots of AI (obviously). To ensure I'm learning more than CTRL + C -> CTRL + V, however, I've always started a LLM chat with something to the effect of 'Act as socratic mentor, don't give me any answers, ask me leading questions, point me to the documents'",
         ],
         highlights: [
-          'Obsessed with sub-50ms interaction feedback, accessible semantics, and clean state boundaries',
+          "Curious and accustomed to spiralling down rabit holes of MDN documentation",
           'Comfortable owning the full product slice from architecture & API design to final micro-interaction polish',
           'Passionate about local-first web apps, static-site craft, and thoughtful developer tooling',
         ],
         links: [
-          { label: 'GitHub Profile', url: 'https://github.com/alexrivera-dev' },
-          { label: 'LinkedIn', url: 'https://linkedin.com/in/alexrivera-dev' },
-          { label: 'Email Alex', url: 'mailto:alex.rivera@example.dev' },
+          { label: 'GitHub Profile', url: 'https://github.com/KielQ1001' },
+          { label: 'LinkedIn', url: 'www.linkedin.com/in/kiel-quinn-16a813310' },
+          { label: 'Email Kiel', url: 'mailto:klquinn12@gmail.com' },
         ],
       },
       {
@@ -54,23 +54,23 @@ export const filesystemFolders = [
         role: 'Current Focus',
         tags: ['Availability', 'Consulting', 'Full-Time'],
         summary:
-          'Currently exploring Staff / Senior Frontend & Design Engineering roles on product-led teams.',
+          'Currently exploring Junior Frontend & Full-stack Engineering roles on product-led teams.',
         body: [
           'I’m actively looking for my next team building thoughtful software — especially developer tools, creative canvases, AI-assisted workspaces, or design-forward consumer products.',
-          'Outside of coding, I spend weekends photographing architectural light, dialing in pour-over espresso, and tinkering with small WebGL studies.',
+          "Outside of coding I do self lead study and I'm looking to begin a CompSci bachelors next year. Otherwise I like to read and I enjoy the gym.",
         ],
         highlights: [
-          'Based in San Francisco, CA — open to hybrid or remote collaborations',
+          'Based in London and moving to Sydney in Feb 2027 — open to hybrid or remote collaborations',
           'Available for technical conversations, architecture walkthroughs, and portfolio reviews',
         ],
         links: [
-          { label: 'Send an Email', url: 'mailto:alex.rivera@example.dev' },
+          { label: 'Send an Email', url: 'mailto:klquinn12@gmail.com' },
         ],
       },
       {
         id: 'about-resume-pdf',
         kind: 'preview',
-        title: 'Alex_Rivera_Resume.pdf',
+        title: 'Kie_Quinn_Resume.pdf',
         date: 'PDF · 1 Page',
         role: 'Curriculum Vitae · Opens in Preview',
         tags: ['Resume', 'PDF', 'Printable'],
