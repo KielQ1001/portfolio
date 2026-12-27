@@ -108,7 +108,7 @@ function DockIcon({ appId, mouseX, magnification, isOpen, onLaunch }) {
           event.stopPropagation()
           onLaunch(appId)
         }}
-        className={`flex cursor-pointer items-center justify-center rounded-[13px] border bg-gradient-to-b shadow-[0_4px_10px_rgba(40,28,18,0.14),inset_0_1px_0_rgba(255,255,255,0.65)] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-800/40 ${
+        className={`flex cursor-pointer items-center justify-center rounded-[13px] border bg-linear-to-b shadow-[0_4px_10px_rgba(40,28,18,0.14),inset_0_1px_0_rgba(255,255,255,0.65)] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-800/40 ${
           !magnification && isHovered ? '-translate-y-0.5' : ''
         } ${style.tile}`}
       >

@@ -111,8 +111,8 @@ export default function WindowFrame({ win, getBounds, children }) {
           win.isMaximized ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
         } ${
           isActive
-            ? 'border-stone-900/[0.07] bg-gradient-to-b from-white to-[#f8f6f3]'
-            : 'border-stone-900/[0.05] bg-[#f7f5f2]/90'
+            ? 'border-stone-900/[0.07] bg-linear-to-b from-white to-[#f8f6f3]'
+            : 'border-stone-900/5 bg-[#f7f5f2]/90'
         }`}
       >
         {/* macOS Traffic Lights */}
@@ -184,7 +184,7 @@ export default function WindowFrame({ win, getBounds, children }) {
         </h2>
 
         {/* Right Spacer to keep title visually centered */}
-        <div className="w-[52px]" aria-hidden="true" />
+        <div className="w-13" aria-hidden="true" />
       </div>
 
       {/* Window Body Content — non-draggable */}

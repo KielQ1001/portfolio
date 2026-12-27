@@ -27,24 +27,24 @@ const DESKTOP_ITEMS = [
 function DesktopGlyph({ id }) {
   if (id === 'resume') {
     return (
-      <div className="relative flex h-12 w-10 flex-col items-center justify-center rounded-lg border border-stone-900/10 bg-gradient-to-b from-white to-[#f6f1ea] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
+      <div className="relative flex h-12 w-10 flex-col items-center justify-center rounded-lg border border-stone-900/10 bg-linear-to-b from-white to-[#f6f1ea] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
         <div className="absolute top-0 right-0 h-3 w-3 rounded-bl bg-stone-200/80" />
         <FileText className="h-5 w-5 text-stone-700" strokeWidth={1.7} />
-        <div className="mt-1 h-[2px] w-5 rounded-full bg-stone-300" />
+        <div className="mt-1 h-0.5 w-5 rounded-full bg-stone-300" />
       </div>
     )
   }
 
   if (id === 'about') {
     return (
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/75 bg-gradient-to-b from-[#faf6f0] to-[#e9dccb] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/75 bg-linear-to-b from-[#faf6f0] to-[#e9dccb] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
         <Info className="h-5 w-5 text-[#9a6349]" strokeWidth={1.85} />
       </div>
     )
   }
 
   return (
-    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/70 bg-gradient-to-b from-[#f5f3f0] to-[#ddd6cc] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
+    <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/70 bg-linear-to-b from-[#f5f3f0] to-[#ddd6cc] shadow-[0_6px_14px_rgba(45,32,20,0.18)]">
       <Trash2 className="h-5 w-5 text-stone-600" strokeWidth={1.75} />
     </div>
   )
@@ -78,7 +78,7 @@ export default function DesktopIcons({ getBounds }) {
               event.stopPropagation()
               handleTrigger(item)
             }}
-            className={`group flex w-[74px] cursor-pointer flex-col items-center gap-1.5 rounded-xl px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
+            className={`group flex w-18.5 cursor-pointer flex-col items-center gap-1.5 rounded-xl px-1.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
               isSelected
                 ? 'bg-stone-900/12 backdrop-blur-[2px]'
                 : 'hover:bg-white/15'

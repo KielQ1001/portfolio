@@ -1,8 +1,8 @@
 export const APP_REGISTRY = {
   finder: {
     appId: 'finder',
-    appName: 'Finder',
-    title: 'Finder — Portfolio',
+    appName: 'Files',
+    title: 'Files — Portfolio',
     defaultSize: { width: 720, height: 460 },
     defaultPosition: { x: 64, y: 34 },
   },

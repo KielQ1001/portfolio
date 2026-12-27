@@ -132,7 +132,7 @@ export default function BootScreen({ onComplete }) {
         <PearLogo />
 
         {/* Thin understated macOS-style progress bar */}
-        <div className="h-[3px] w-36 overflow-hidden rounded-full bg-white/15">
+        <div className="h-0.75 w-36 overflow-hidden rounded-full bg-white/15">
           <motion.div
             initial={{ scaleX: 0 }}
             animate={{ scaleX: showLogo ? 1 : 0 }}

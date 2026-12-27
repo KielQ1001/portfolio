@@ -89,7 +89,7 @@ export default function MenuBar({ getBounds }) {
           }
           aria-label="System menu"
           className={`flex h-5 w-6 cursor-pointer items-center justify-center rounded transition-colors ${
-            openMenu === 'emblem' ? 'bg-stone-900/10' : 'hover:bg-stone-900/[0.06]'
+            openMenu === 'emblem' ? 'bg-stone-900/10' : 'hover:bg-stone-900/6'
           }`}
         >
           {/* Minimal architectural arch emblem */}
@@ -127,14 +127,14 @@ export default function MenuBar({ getBounds }) {
                     if (openMenu && openMenu !== item) setOpenMenu(item)
                   }}
                   className={`cursor-pointer rounded px-2 py-0.5 text-[12px] font-normal text-stone-800 transition-colors ${
-                    isOpen ? 'bg-stone-900/10 text-stone-950' : 'hover:bg-stone-900/[0.06]'
+                    isOpen ? 'bg-stone-900/10 text-stone-950' : 'hover:bg-stone-900/6'
                   }`}
                 >
                   {item}
                 </button>
 
                 {isOpen && (
-                  <div className="absolute top-[25px] left-0 z-50 min-w-[196px] rounded-xl border border-stone-900/10 bg-white/92 p-1 text-[12px] text-stone-800 shadow-[0_14px_34px_rgba(32,22,14,0.16)] backdrop-blur-2xl">
+                  <div className="absolute top-6.25 left-0 z-50 min-w-49 rounded-xl border border-stone-900/10 bg-white/92 p-1 text-[12px] text-stone-800 shadow-[0_14px_34px_rgba(32,22,14,0.16)] backdrop-blur-2xl">
                     {item === 'File' && (
                       <>
                         <MenuAction
@@ -273,7 +273,7 @@ export default function MenuBar({ getBounds }) {
 
         {/* System Emblem Dropdown */}
         {openMenu === 'emblem' && (
-          <div className="absolute top-[29px] left-2.5 z-50 min-w-[190px] rounded-xl border border-stone-900/10 bg-white/92 p-1 text-[12px] text-stone-800 shadow-[0_14px_34px_rgba(32,22,14,0.16)] backdrop-blur-2xl">
+          <div className="absolute top-7.25 left-2.5 z-50 min-w-47.5 rounded-xl border border-stone-900/10 bg-white/92 p-1 text-[12px] text-stone-800 shadow-[0_14px_34px_rgba(32,22,14,0.16)] backdrop-blur-2xl">
             <MenuAction
               label="About This Portfolio"
               onClick={() =>
@@ -325,5 +325,5 @@ function MenuAction({ label, onClick, disabled = false, checked = false }) {
 }
 
 function MenuDivider() {
-  return <div className="my-1 h-px bg-stone-900/[0.08]" />
+  return <div className="my-1 h-px bg-stone-900/8" />
 }
