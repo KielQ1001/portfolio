@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowDownToLine,
   ArrowLeft,
+  ExternalLink,
   Moon,
   Printer,
   Sun,
@@ -12,6 +13,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import ResumeDocument from './apps/ResumeDocument'
+import { CERTIFICATES } from './data/certificates'
 import ContactCard from './scenes/ContactCard'
 import DeskScene from './scenes/DeskScene'
 import {
@@ -38,6 +40,7 @@ export default function App() {
   const [timeToast, setTimeToast] = useState(null)
   const [resumeZoom, setResumeZoom] = useState(false)
   const [resumeScroll, setResumeScroll] = useState(-0.55)
+  const [contactAnchor, setContactAnchor] = useState(null)
 
   const screenOverlayRef = useRef(null)
   const toastTimerRef = useRef(null)
@@ -68,7 +71,7 @@ export default function App() {
     [lightingMode, clockTick],
   )
 
-  const handleSelectScene = useCallback((nextScene) => {
+  const handleSelectScene = useCallback((nextScene, payload) => {
     if (powerDownTimerRef.current) {
       window.clearTimeout(powerDownTimerRef.current)
       powerDownTimerRef.current = null
@@ -76,6 +79,15 @@ export default function App() {
     if (nextScene === 'resume') {
       setResumeZoom(false)
       setResumeScroll(-0.55)
+    }
+    if (nextScene === 'cert-ibm' || nextScene === 'cert-google') {
+      setResumeZoom(false)
+      setResumeScroll(0)
+    }
+    if (nextScene === 'contact') {
+      setContactAnchor(payload?.anchor ?? null)
+    } else {
+      setContactAnchor(null)
     }
     if (nextScene === 'laptop') {
       setLaptopPhase('opening')
@@ -138,10 +150,12 @@ export default function App() {
   const handleToggleResumeZoom = useCallback(() => {
     setResumeZoom((prev) => {
       const next = !prev
-      if (next) setResumeScroll(-0.55)
+      if (next) {
+        setResumeScroll(activeScene === 'resume' ? -0.55 : 0)
+      }
       return next
     })
-  }, [])
+  }, [activeScene])
 
   const handleCycleLighting = useCallback(() => {
     const nextId = getNextLightingMode(lightingMode)
@@ -159,15 +173,20 @@ export default function App() {
     }, 2000)
   }, [lightingMode])
 
-  // Mouse wheel zooms & pans smoothly through the lifted 3D cotton resume paper
+  const activeCertificate = useMemo(
+    () => CERTIFICATES.find((c) => c.id === activeScene) || null,
+    [activeScene],
+  )
+
+  // Mouse wheel zooms & pans smoothly through the lifted 3D resume paper or framed certificate
   useEffect(() => {
-    if (activeScene !== 'resume') return undefined
+    if (activeScene !== 'resume' && !activeCertificate) return undefined
 
     const onWheel = (event) => {
       event.preventDefault()
       if (!resumeZoom && event.deltaY > 12) {
         setResumeZoom(true)
-        setResumeScroll(-0.55)
+        setResumeScroll(activeScene === 'resume' ? -0.55 : 0)
         return
       }
       if (resumeZoom) {
@@ -180,7 +199,7 @@ export default function App() {
 
     window.addEventListener('wheel', onWheel, { passive: false })
     return () => window.removeEventListener('wheel', onWheel)
-  }, [activeScene, resumeZoom])
+  }, [activeScene, activeCertificate, resumeZoom])
 
   // Keyboard shortcuts: Esc to step back to desk, T to cycle lighting mode (outside inputs)
   useEffect(() => {
@@ -243,7 +262,11 @@ export default function App() {
         )}
 
         {activeScene === 'contact' && (
-          <ContactCard key="contact" onClose={handleBackToDesk} />
+          <ContactCard
+            key="contact"
+            anchor={contactAnchor}
+            onClose={handleBackToDesk}
+          />
         )}
 
         {/* Ultra-minimal translucent bottom actions while holding the 3D Resume sheet */}
@@ -292,6 +315,57 @@ export default function App() {
                 <Printer className="h-3.5 w-3.5 text-stone-700" />
                 <span>Print</span>
               </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Ultra-minimal translucent bottom actions while inspecting a framed Certificate */}
+        {activeCertificate && (
+          <motion.div
+            key={`cert-pickup-actions-${activeCertificate.id}`}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-30 flex items-center justify-between gap-2 px-5 sm:px-7"
+          >
+            <button
+              type="button"
+              onClick={handleBackToDesk}
+              className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-stone-950/55 px-3.5 py-1.5 text-xs font-medium text-stone-100 shadow-[0_6px_18px_rgba(0,0,0,0.22)] backdrop-blur-md transition hover:bg-stone-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5 text-stone-300" />
+              <span>Put back</span>
+            </button>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleResumeZoom}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-stone-950/55 px-3.5 py-1.5 text-xs font-medium text-stone-100 shadow-[0_6px_18px_rgba(0,0,0,0.22)] backdrop-blur-md transition hover:bg-stone-950/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+              >
+                {resumeZoom ? (
+                  <>
+                    <ZoomOut className="h-3.5 w-3.5 text-stone-300" />
+                    <span>Zoom out</span>
+                  </>
+                ) : (
+                  <>
+                    <ZoomIn className="h-3.5 w-3.5 text-stone-300" />
+                    <span>Zoom in</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href={activeCertificate.pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/85 px-3.5 py-1.5 text-xs font-medium text-stone-900 shadow-[0_6px_18px_rgba(0,0,0,0.18)] backdrop-blur-md transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <span>Open PDF</span>
+                <ExternalLink className="h-3.5 w-3.5 text-stone-700" />
+              </a>
             </div>
           </motion.div>
         )}

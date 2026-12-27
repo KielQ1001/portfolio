@@ -8,13 +8,23 @@ const CAMERA_PRESETS = {
     target: [0, 0.56, -0.14],
   },
   laptop: {
-    // Dollies right in front of the 104° open physical laptop so screen fills ~84% of viewport
-    // while keeping the live 3D bezel, keyboard lip, desk, lantern glow, and window visible around edges
-    position: [0, 0.755, 0.99],
-    target: [0, 0.448, -0.355],
+    // Dollies strictly perpendicular to laptop.glb's 104° open screen so the OS fits cleanly
+    // inside the physical bezel (~82.5% viewport height) with zero perspective keystone distortion
+    position: [0, 0.7667, 0.9038],
+    target: [0, 0.4437, -0.3915],
   },
   resume: {
     // Intimate reading angle inside the live 3D room while the top cotton sheet lifts into view
+    position: [0, 1.52, 3.12],
+    target: [0, 0.88, 0.0],
+  },
+  'cert-ibm': {
+    // Same intimate reading angle inside the live 3D room while the framed IBM certificate lifts off the wall
+    position: [0, 1.52, 3.12],
+    target: [0, 0.88, 0.0],
+  },
+  'cert-google': {
+    // Same intimate reading angle inside the live 3D room while the framed Google certificate lifts off the wall
     position: [0, 1.52, 3.12],
     target: [0, 0.88, 0.0],
   },
@@ -37,6 +47,9 @@ export default function CameraRig({ cameraGoal }) {
   const currentTarget = useRef(new THREE.Vector3(...CAMERA_PRESETS.desk.target))
 
   useFrame((state, rawDelta) => {
+    // Keep camera completely stationary while the Contact Card floats above the pen
+    if (cameraGoal === 'contact') return
+
     const delta = Math.min(rawDelta, 0.05)
     const preset = CAMERA_PRESETS[cameraGoal] || CAMERA_PRESETS.desk
     const isResting = cameraGoal === 'desk'
@@ -57,7 +70,7 @@ export default function CameraRig({ cameraGoal }) {
     const goalY = preset.position[1] + parallaxY
     const goalZ = preset.position[2]
 
-    const speed = isResting ? 4.4 : 6.4
+    const speed = isResting ? 2.2 : 2.2
 
     currentPos.current.x = THREE.MathUtils.damp(currentPos.current.x, goalX, speed, delta)
     currentPos.current.y = THREE.MathUtils.damp(currentPos.current.y, goalY, speed, delta)

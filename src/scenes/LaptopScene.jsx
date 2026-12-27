@@ -89,7 +89,7 @@ export default function LaptopScene({
           opacity: 0,
           pointerEvents: 'none',
         }}
-        className="fixed overflow-hidden rounded-[6px] bg-[#0a0b0d]"
+        className="fixed overflow-hidden rounded-[3px] bg-[#0a0b0d]"
       >
         {/* Pre-mounted DesktopShell (non-interactive until Pear boot crossfade completes) */}
         <div

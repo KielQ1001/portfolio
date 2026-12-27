@@ -4,14 +4,15 @@ import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
+import { CERTIFICATES } from '../../data/certificates'
 import AmbientProps from './AmbientProps'
 import BondiCoastline from './BondiCoastline'
 import CameraRig from './CameraRig'
+import CertificateFrameProp from './CertificateFrameProp'
 import {
   DeskLampProp,
   FidgetSpinnerProp,
   PenProp,
-  PictureFrameProp,
   PottedPlantProp,
   WallClockProp,
 } from './DeskProps'
@@ -27,6 +28,7 @@ export default function DeskCanvas({
   isLaptopOpen,
   laptopPhase,
   isResumePickedUp,
+  activeCertificateId,
   resumeZoom,
   resumeScroll,
   onLaptopSettled,
@@ -49,7 +51,7 @@ export default function DeskCanvas({
       }}
       onPointerMissed={() => {
         onHoverChange?.(null)
-        if (isResumePickedUp) {
+        if (isResumePickedUp || activeCertificateId) {
           onPutDownResume?.()
         }
       }}
@@ -161,7 +163,24 @@ export default function DeskCanvas({
         <DeskLampProp lighting={lighting} />
         <FidgetSpinnerProp interactive={interactive} />
         <PottedPlantProp />
-        <PictureFrameProp />
+
+        {/* Interactive Framed Coursera Certificates (replace fancy_picture_frame_01_1k) */}
+        {CERTIFICATES.map((cert) => (
+          <CertificateFrameProp
+            key={cert.id}
+            cert={cert}
+            isHovered={hoveredTarget === cert.id}
+            isPickedUp={activeCertificateId === cert.id}
+            isZoomed={activeCertificateId === cert.id && resumeZoom}
+            scrollOffset={resumeScroll}
+            isNightPhase={lighting.isNightPhase}
+            onHoverChange={onHoverChange}
+            onSelect={onSelectProp}
+            onPutBack={onPutDownResume}
+            onToggleZoom={onToggleResumeZoom}
+            interactive={interactive}
+          />
+        ))}
 
         <WallClockProp
           effectiveHour={lighting.effectiveHour}

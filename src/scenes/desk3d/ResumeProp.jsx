@@ -10,8 +10,8 @@ const SHEET_H = 0.876
 
 // Camera during resume pickup: pos [0, 1.52, 3.12] -> target [0, 0.88, 0]
 const PICKUP_BASE_ROT_X = Math.PI / 2 - 0.2023
-const FULL_PAGE_POS = [0, 1.186, 1.494] // d = 1.66 (full page fits cleanly)
-const ZOOMED_BASE_POS = [0, 1.319, 2.14] // d = 1.00 (~1.65x closer read)
+const FULL_PAGE_POS = [0, 1.246, 1.71] // ~15% closer (d = 1.44, crisp full-page read)
+const ZOOMED_BASE_POS = [0, 1.349, 2.287] // ~15% closer (d = 0.85, high-legibility closer read)
 
 const UNDER_SHEETS = [
   { y: 0.003, rotY: -0.045, offsetX: -0.008, offsetZ: 0.006, color: '#cbc4b6' },
@@ -34,11 +34,12 @@ export default function ResumeProp({
   interactive = true,
 }) {
   const topSheetRef = useRef(null)
+  const faceMatRef = useRef(null)
   const scrimMatRef = useRef(null)
   const scrimMeshRef = useRef(null)
   const readingLightRef = useRef(null)
 
-  const paperMaps = useProceduralMaps('resume-paper-hd-v3', createResumePaperMaps)
+  const paperMaps = useProceduralMaps('resume-paper-hd-v4', createResumePaperMaps)
 
   const restPos = [position[0], position[1] + 0.021, position[2]]
   const restRotY = rotation[1]
@@ -47,7 +48,7 @@ export default function ResumeProp({
     const delta = Math.min(rawDelta, 0.05)
 
     if (topSheetRef.current) {
-      const panShift = isZoomed ? scrollOffset * 0.25 : 0
+      const panShift = isZoomed ? scrollOffset * 0.28 : 0
       const targetX = isPickedUp
         ? isZoomed
           ? ZOOMED_BASE_POS[0]
@@ -129,9 +130,21 @@ export default function ResumeProp({
       scrimMeshRef.current.visible = scrimMatRef.current.opacity > 0.005
     }
 
-    // Ultra-gentle, broad, evenly distributed night-only reading fill (0 during day so zero blowout!)
+    // Even, glare-free face brightening via emissiveMap ONLY while held up (0 while resting on desk)
+    if (faceMatRef.current) {
+      const targetEmissive = isPickedUp ? (isNightPhase ? 0.46 : 0.32) : 0
+      const next = THREE.MathUtils.damp(
+        faceMatRef.current.emissiveIntensity,
+        targetEmissive,
+        6.5,
+        delta,
+      )
+      faceMatRef.current.emissiveIntensity = next < 0.005 ? 0 : next
+    }
+
+    // Soft, broad frontal reading fill when lifted so the paper edge and brass clip stay naturally lit
     if (readingLightRef.current) {
-      const targetIntensity = isPickedUp && isNightPhase ? 0.45 : 0
+      const targetIntensity = isPickedUp ? (isNightPhase ? 1.0 : 0.55) : 0
       const next = THREE.MathUtils.damp(
         readingLightRef.current.intensity,
         targetIntensity,
@@ -255,20 +268,24 @@ export default function ResumeProp({
           receiveShadow
         >
           <meshStandardMaterial
-            color="#d6d0c2"
+            color="#ede8de"
             roughness={1.0}
             metalness={0}
             envMapIntensity={0.08}
           />
         </RoundedBox>
 
-        {/* High-DPI (2048 × 2896, anisotropy = 16) matte cotton printed face */}
+        {/* High-DPI (2048 × 2896, anisotropy = 16) bright matte cotton printed face */}
         <mesh position={[0, 0.0024, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <planeGeometry args={[SHEET_W - 0.008, SHEET_H - 0.008]} />
           <meshStandardMaterial
+            ref={faceMatRef}
             map={paperMaps.map}
+            emissive="#fffbf2"
+            emissiveMap={paperMaps.map}
+            emissiveIntensity={0}
             bumpMap={paperMaps.bumpMap}
-            bumpScale={0.0025}
+            bumpScale={0.002}
             roughness={1.0}
             metalness={0}
             envMapIntensity={0.08}

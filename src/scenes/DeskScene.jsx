@@ -5,6 +5,8 @@ import DeskCanvas from './desk3d/DeskCanvas'
 const HOVER_LABELS = {
   laptop: 'Laptop',
   resume: 'Resume',
+  'cert-ibm': 'IBM Certificate',
+  'cert-google': 'Google Certificate',
   contact: 'Email me',
   windowView: 'Window',
   clock: 'Time of day',
@@ -31,6 +33,11 @@ export default function DeskScene({
   const isInteractive = activeScene === 'desk' && pendingTarget === null
   const isLaptopOpen = activeScene === 'laptop' || pendingTarget === 'laptop'
   const isResumePickedUp = activeScene === 'resume'
+  const activeCertificateId =
+    activeScene === 'cert-ibm' || activeScene === 'cert-google'
+      ? activeScene
+      : null
+  const isInspectingPrint = isResumePickedUp || Boolean(activeCertificateId)
   const cameraGoal =
     activeScene !== 'desk' ? activeScene : pendingTarget || 'desk'
 
@@ -43,9 +50,9 @@ export default function DeskScene({
   }, [])
 
   useEffect(() => {
-    if (isResumePickedUp && hoveredTarget === 'zoom-in') {
+    if (isInspectingPrint && hoveredTarget === 'zoom-in') {
       document.body.style.cursor = 'zoom-in'
-    } else if (isResumePickedUp && hoveredTarget === 'zoom-out') {
+    } else if (isInspectingPrint && hoveredTarget === 'zoom-out') {
       document.body.style.cursor = 'zoom-out'
     } else if (isInteractive && hoveredTarget) {
       document.body.style.cursor = 'pointer'
@@ -55,29 +62,31 @@ export default function DeskScene({
     return () => {
       document.body.style.cursor = 'auto'
     }
-  }, [isInteractive, isResumePickedUp, hoveredTarget])
+  }, [isInteractive, isInspectingPrint, hoveredTarget])
 
   const handleHoverChange = useCallback(
     (nextTarget) => {
-      if (!isInteractive && !isResumePickedUp) return
+      if (!isInteractive && !isInspectingPrint) return
       setHoveredTarget(nextTarget)
     },
-    [isInteractive, isResumePickedUp],
+    [isInteractive, isInspectingPrint],
   )
 
   const handleSelectProp = useCallback(
-    (targetId) => {
+    (targetId, payload) => {
       if (!isInteractive) return
 
       setHoveredTarget(null)
 
-      // Laptop, Resume, and Contact transition immediately so 3D lid/paper/card animate in sync
+      // Laptop, Resume, Certificates, and Contact transition immediately so 3D animations sync cleanly
       if (
         targetId === 'laptop' ||
         targetId === 'resume' ||
+        targetId === 'cert-ibm' ||
+        targetId === 'cert-google' ||
         targetId === 'contact'
       ) {
-        onSelectScene(targetId)
+        onSelectScene(targetId, payload)
         return
       }
 
@@ -98,11 +107,11 @@ export default function DeskScene({
   )
 
   const handlePutDownResume = useCallback(() => {
-    if (activeScene === 'resume') {
+    if (activeScene === 'resume' || activeCertificateId) {
       setHoveredTarget(null)
       onSelectScene('desk')
     }
-  }, [activeScene, onSelectScene])
+  }, [activeScene, activeCertificateId, onSelectScene])
 
   const hoverLabel =
     isInteractive && hoveredTarget ? HOVER_LABELS[hoveredTarget] : null
@@ -117,6 +126,7 @@ export default function DeskScene({
         isLaptopOpen={isLaptopOpen}
         laptopPhase={laptopPhase}
         isResumePickedUp={isResumePickedUp}
+        activeCertificateId={activeCertificateId}
         resumeZoom={resumeZoom}
         resumeScroll={resumeScroll}
         onLaptopSettled={onLaptopSettled}

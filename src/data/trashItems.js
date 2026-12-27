@@ -1,36 +1,36 @@
 export const trashItems = [
   {
-    id: 'portfolio-v1',
-    name: 'portfolio-v1-final-FINAL.zip',
-    kind: 'ZIP Archive',
-    size: '42.8 MB',
-    deletedAt: 'Nov 2024',
-    icon: 'Archive',
+    id: 'bad-debt-manual-spreadsheet',
+    name: 'bad-debt-manual-spreadsheet-v14.xlsx',
+    kind: 'Excel Workbook',
+    size: '14.2 MB',
+    deletedAt: 'Jun 2025',
+    icon: 'FileText',
     oneLiner:
-      'Contained 14 nested folders named "final", one broken jQuery carousel, and zero regrets.',
-    snippet: 'SHA-256: 0000-never-deploy-this-again',
+      '30+ minutes of copy-pasting three CSV exports by hand before a few hundred lines of browser JS retired it forever.',
+    snippet: '=VLOOKUP(A2, CSV_3_FINAL_ACTUALLY_FINAL!A:Z, 14, FALSE)',
+  },
+  {
+    id: 'old-sales-cv-2024',
+    name: 'old-sales-cv-2024.pdf',
+    kind: 'PDF Document',
+    size: '1.1 MB',
+    deletedAt: 'Jan 2026',
+    icon: 'FileText',
+    oneLiner:
+      'From the insurance sales era — kept the stakeholder communication skills, replaced the rest with React, Node.js, and AWS.',
+    snippet: 'Replaced by the printable Resume on the studio desk',
   },
   {
     id: 'unfinished-side-project',
     name: 'unfinished-side-project.md',
     kind: 'Markdown Document',
     size: '18 KB',
-    deletedAt: 'Jan 2025',
+    deletedAt: 'Nov 2025',
     icon: 'FileCode',
     oneLiner:
-      'Started with a 900-line architecture manifesto and a custom domain bought at 2:14 AM.',
+      'Started with a 900-line architecture manifesto and a domain bought at 2:14 AM before WiseTickets took over.',
     snippet: '## TODO: actually write line 1 of code',
-  },
-  {
-    id: 'old-resume-2022',
-    name: 'old-resume-2022.pdf',
-    kind: 'PDF Document',
-    size: '1.4 MB',
-    deletedAt: 'Aug 2025',
-    icon: 'FileText',
-    oneLiner:
-      'Featured a 5-star skill bar rating "HTML: 4.5 / 5" — humbly retired in favor of real shipped work.',
-    snippet: 'Replaced by the printable Resume on the studio desk',
   },
   {
     id: 'neon-cyberpunk-draft',
@@ -40,7 +40,7 @@ export const trashItems = [
     deletedAt: 'Feb 2026',
     icon: 'FileSliders',
     oneLiner:
-      'Had three glowing magenta gradients and a pulsing grid before calm sunlit oak won the vote.',
+      'Had three glowing magenta gradients before a sunlit Sydney desk and warm cherry wood won the vote.',
     snippet: 'box-shadow: 0 0 80px #ff00ff; /* deleted for everyone’s eyes */',
   },
 ]

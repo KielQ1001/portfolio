@@ -200,9 +200,9 @@ export default function TerminalApp({ bounds }) {
     if (cmd === 'whoami') {
       appendEntry(trimmed, {
         kind: 'answer',
-        title: 'alex.rivera',
+        title: 'kiel.quinn',
         lines: [
-          'Full-Stack Software Engineer & UI Systems Builder · San Francisco, CA',
+          'Junior Frontend / React Developer · Sydney, NSW (Arriving 4 Feb 2027)',
         ],
       })
       return
@@ -361,7 +361,7 @@ export default function TerminalApp({ bounds }) {
           if (entry.kind === 'command') {
             return (
               <div key={entry.id} className="flex items-baseline gap-2 pt-1">
-                <span className="shrink-0 text-[#8fb596]">alex@desk</span>
+                <span className="shrink-0 text-[#8fb596]">kiel@desk</span>
                 <span className="shrink-0 text-stone-500">~ %</span>
                 <span className="text-[#f7f4ee]">{entry.prompt}</span>
               </div>
@@ -452,7 +452,7 @@ export default function TerminalApp({ bounds }) {
           }}
           className="flex items-center gap-2 pt-1"
         >
-          <span className="shrink-0 text-[#8fb596]">alex@desk</span>
+          <span className="shrink-0 text-[#8fb596]">kiel@desk</span>
           <span className="shrink-0 text-stone-500">~ %</span>
           <input
             ref={inputRef}

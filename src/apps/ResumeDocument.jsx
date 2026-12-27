@@ -180,9 +180,9 @@ export default function ResumeDocument({ compact = false }) {
               compact ? 'text-[10px]' : 'text-xs'
             }`}
           >
-            Education
+            Certifications
           </h2>
-          <div className={compact ? 'mt-2 space-y-1.5' : 'mt-3 space-y-2.5'}>
+          <div className={compact ? 'mt-2 space-y-2.5' : 'mt-3 space-y-3.5'}>
             {resumeData.education.map((edu) => (
               <div key={edu.school}>
                 <div className="font-semibold text-stone-950">{edu.school}</div>

@@ -204,11 +204,11 @@ export function createResumePaperMaps() {
   const { canvas, ctx } = makeCanvas(W, H)
   const bumpC = makeCanvas(512, 724)
 
-  // Warm matte cotton paper base (#d6d0c2) to prevent highlight blowout under studio lighting
+  // Crisp warm ivory cotton paper base (#f0ece3) for bright readability without Bloom blowout
   const paperGrad = ctx.createLinearGradient(0, 0, W, H)
-  paperGrad.addColorStop(0, '#dad4c6')
-  paperGrad.addColorStop(0.55, '#d6d0c2')
-  paperGrad.addColorStop(1, '#cfc8b9')
+  paperGrad.addColorStop(0, '#f4f1ea')
+  paperGrad.addColorStop(0.55, '#f0ece3')
+  paperGrad.addColorStop(1, '#eae5da')
   ctx.fillStyle = paperGrad
   ctx.fillRect(0, 0, W, H)
 
@@ -411,33 +411,40 @@ export function createResumePaperMaps() {
 
   ctx.font = '700 26px system-ui, -apple-system, "Segoe UI", sans-serif'
   ctx.fillStyle = '#4c4640'
-  ctx.fillText('EDUCATION', rightColX, cursorY)
+  ctx.fillText('CERTIFICATIONS', rightColX, cursorY)
   ctx.fillStyle = '#aea596'
   ctx.fillRect(rightColX, cursorY + 16, rightColW, 3)
 
   let eduY = cursorY + 60
   resumeData.education.forEach((edu) => {
-    ctx.font = '700 30px system-ui, -apple-system, "Segoe UI", sans-serif'
+    ctx.font = '700 29px system-ui, -apple-system, "Segoe UI", sans-serif'
     ctx.fillStyle = '#110f0d'
     ctx.fillText(edu.school, rightColX, eduY)
-    eduY += 38
-    ctx.font = '500 27.5px system-ui, -apple-system, "Segoe UI", sans-serif'
-    ctx.fillStyle = '#23201c'
-    ctx.fillText(edu.degree, rightColX, eduY)
-    eduY += 34
-    ctx.font = '500 24.5px ui-monospace, SFMono-Regular, Menlo, monospace'
+    eduY += 36
+    eduY = drawWrapped(
+      edu.degree,
+      rightColX,
+      eduY,
+      rightColW,
+      34,
+      '600 26.5px system-ui, -apple-system, "Segoe UI", sans-serif',
+      '#23201c',
+    )
+    eduY += 4
+    ctx.font = '500 23.5px ui-monospace, SFMono-Regular, Menlo, monospace'
     ctx.fillStyle = '#403b35'
     ctx.fillText(edu.period, rightColX, eduY)
-    eduY += 36
+    eduY += 34
     eduY = drawWrapped(
       edu.details,
       rightColX,
       eduY,
       rightColW,
-      35,
-      '400 25.5px system-ui, -apple-system, "Segoe UI", sans-serif',
+      33,
+      '400 24.5px system-ui, -apple-system, "Segoe UI", sans-serif',
       '#2e2a26',
     )
+    eduY += 22
   })
 
   const map = buildCanvasTexture(canvas, { srgb: true, anisotropy: 16 })
@@ -457,6 +464,20 @@ export function createResumePaperMaps() {
  */
 export function createBondiPanoramaMaps() {
   const tex = sharedLoader.load('/textures/bondi-panorama.jpg')
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.ClampToEdgeWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.anisotropy = 16
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  return { map: tex }
+}
+
+/**
+ * Crisp high-anisotropy texture loader for framed Coursera certificate PNGs.
+ */
+export function createCertificateMaps(url) {
+  const tex = sharedLoader.load(url)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.ClampToEdgeWrapping
   tex.wrapT = THREE.ClampToEdgeWrapping

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 
@@ -8,7 +8,6 @@ const MODEL_PATHS = {
   fidgetSpinner: '/models/fidget_spinner__hand_spinner/scene.gltf',
   plant: '/models/potted_plant_04_1k/potted_plant_04_1k.gltf',
   pen: '/models/the_pen.glb',
-  frame: '/models/fancy_picture_frame_01_1k/fancy_picture_frame_01_1k.gltf',
   clock: '/models/wall_clock_1k/wall_clock_1k.gltf',
 }
 
@@ -79,8 +78,8 @@ function normalizeGltfScene(
 }
 
 /**
- * 1. Desk Lamp Prop (/models/desk_lamp.glb — Left Rear Desk)
- * Strict Rule: Zero light during daylight; warm 2700K soft-penumbra pool at dusk/night.
+ * 1. Desk Lamp Prop (/models/desk_lamp.glb — Left Rear Desk, 20% enlarged)
+ * Strict Rule: Zero light during daylight; warm 2700K pool originating strictly from the lamp bulb at dusk/night.
  */
 export function DeskLampProp({
   position = [-1.84, 0, -0.44],
@@ -90,22 +89,72 @@ export function DeskLampProp({
   const { scene } = useGLTF(MODEL_PATHS.deskLamp)
   const spotLightRef = useRef(null)
   const pointLightRef = useRef(null)
+  const bulbMatRef = useRef(null)
+  const shadeInnerMatRef = useRef(null)
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
 
-  const model = useMemo(
-    () =>
-      normalizeGltfScene(scene, {
-        targetHeight: 0.62,
-        align: 'desk',
-        envMapIntensity: 0.55,
-      }),
-    [scene],
-  )
+  const { model, bulbPos, shadeMat, bulbMat } = useMemo(() => {
+    const normalized = normalizeGltfScene(scene, {
+      targetHeight: 0.744, // 20% larger than previous 0.62
+      align: 'desk',
+      envMapIntensity: 0.55,
+    })
+
+    normalized.updateMatrixWorld(true)
+
+    let foundBulbMat = null
+    let foundShadeInnerMat = null
+    let foundBulbCenter = new THREE.Vector3(0.161, 0.484, 0)
+
+    normalized.traverse((child) => {
+      if (!child.isMesh) return
+      const matName = (child.material?.name || '').toLowerCase()
+      const meshName = (child.name || '').toLowerCase()
+
+      if (matName.includes('ceramic') || meshName.includes('ceramic')) {
+        // Bulb mesh: don't block the spotlight inside the shade, and control emissive cleanly by time of day
+        child.castShadow = false
+        child.receiveShadow = false
+        const box = new THREE.Box3().setFromObject(child)
+        box.getCenter(foundBulbCenter)
+
+        const m = child.material
+        m.emissive = new THREE.Color('#ffd394')
+        m.emissiveIntensity = 0
+        m.roughness = 0.25
+        foundBulbMat = m
+      } else if (matName.includes('material_13') || meshName.includes('material #13')) {
+        // Inner reflector surface of the bell lampshade
+        const m = child.material
+        m.emissive = new THREE.Color('#ffbe73')
+        m.emissiveIntensity = 0
+        foundShadeInnerMat = m
+      }
+    })
+
+    return {
+      model: normalized,
+      bulbPos: [foundBulbCenter.x, foundBulbCenter.y, foundBulbCenter.z],
+      bulbMat: foundBulbMat,
+      shadeMat: foundShadeInnerMat,
+    }
+  }, [scene])
+
+  useEffect(() => {
+    bulbMatRef.current = bulbMat
+    shadeInnerMatRef.current = shadeMat
+    return () => {
+      bulbMatRef.current = null
+      shadeInnerMatRef.current = null
+    }
+  }, [bulbMat, shadeMat])
 
   useFrame((_state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
     const targetPoint = lighting.lanternPointIntensity
     const targetSpot = lighting.lanternSpotIntensity
+    const targetBulbGlow = lighting.isLampOn ? 2.1 : 0
+    const targetShadeGlow = lighting.isLampOn ? 0.35 : 0
 
     if (pointLightRef.current) {
       const next = THREE.MathUtils.damp(
@@ -126,33 +175,57 @@ export function DeskLampProp({
       )
       spotLightRef.current.intensity = targetSpot === 0 && next < 0.01 ? 0 : next
     }
+
+    if (bulbMatRef.current) {
+      const next = THREE.MathUtils.damp(
+        bulbMatRef.current.emissiveIntensity,
+        targetBulbGlow,
+        7,
+        delta,
+      )
+      bulbMatRef.current.emissiveIntensity =
+        targetBulbGlow === 0 && next < 0.01 ? 0 : next
+    }
+
+    if (shadeInnerMatRef.current) {
+      const next = THREE.MathUtils.damp(
+        shadeInnerMatRef.current.emissiveIntensity,
+        targetShadeGlow,
+        7,
+        delta,
+      )
+      shadeInnerMatRef.current.emissiveIntensity =
+        targetShadeGlow === 0 && next < 0.01 ? 0 : next
+    }
   })
 
   return (
-    <group>
-      <group position={position} rotation={rotation}>
-        <primitive object={model} />
-      </group>
+    <group position={position} rotation={rotation}>
+      <primitive object={model} />
 
-      {/* Soft-penumbra 2700K localized desk lamp lighting (strictly 0 during day, decay = 2) */}
+      {/* Warm local bounce positioned directly underneath the bulb opening (never on the elbow joint) */}
       <pointLight
         ref={pointLightRef}
-        position={[position[0] + 0.16, 0.48, position[2] + 0.14]}
+        position={[bulbPos[0], bulbPos[1] - 0.055, bulbPos[2]]}
         color="#ffca84"
         intensity={lighting.lanternPointIntensity}
-        distance={4.6}
+        distance={3.8}
         decay={2}
       />
 
-      <primitive object={spotTarget} position={[-0.78, 0, 0.16]} />
+      {/* Downward directional spotlight originating directly from the bulb inside the lampshade */}
+      <primitive
+        object={spotTarget}
+        position={[bulbPos[0] + 0.06, 0, bulbPos[2] + 0.55]}
+      />
       <spotLight
         ref={spotLightRef}
-        position={[position[0] + 0.18, 0.58, position[2] + 0.16]}
+        position={[bulbPos[0], bulbPos[1] - 0.015, bulbPos[2]]}
         target={spotTarget}
         color="#ffc880"
         intensity={lighting.lanternSpotIntensity}
-        distance={5.6}
-        angle={0.95}
+        distance={6.2}
+        angle={0.92}
         penumbra={0.85}
         decay={2}
         castShadow={lighting.isLampOn}
@@ -282,7 +355,9 @@ export function PenProp({
   interactive = true,
 }) {
   const { scene } = useGLTF(MODEL_PATHS.pen)
+  const { camera, size } = useThree()
   const liftGroupRef = useRef(null)
+  const anchorVec = useMemo(() => new THREE.Vector3(), [])
 
   const { model, hitboxSize, hitboxCenter } = useMemo(() => {
     const normalized = normalizeGltfScene(scene, {
@@ -347,7 +422,10 @@ export function PenProp({
           }}
           onClick={(event) => {
             event.stopPropagation()
-            onSelect?.('contact')
+            anchorVec.set(position[0], position[1] + 0.06, position[2]).project(camera)
+            const screenX = (anchorVec.x * 0.5 + 0.5) * size.width
+            const screenY = (-anchorVec.y * 0.5 + 0.5) * size.height
+            onSelect?.('contact', { anchor: { x: screenX, y: screenY } })
           }}
         >
           <boxGeometry args={hitboxSize} />
@@ -363,29 +441,7 @@ export function PenProp({
 }
 
 /**
- * 5. Fancy Picture Frame (Mounted flush on white plank wall to the left of the window)
- */
-export function PictureFrameProp({ position = [-2.02, 1.44, -1.02] }) {
-  const { scene } = useGLTF(MODEL_PATHS.frame)
-  const model = useMemo(
-    () =>
-      normalizeGltfScene(scene, {
-        targetHeight: 0.78,
-        align: 'wall',
-        envMapIntensity: 0.45,
-      }),
-    [scene],
-  )
-
-  return (
-    <group position={position}>
-      <primitive object={model} />
-    </group>
-  )
-}
-
-/**
- * 6. Interactive Wall Clock (Mounted flush on white plank wall to the right of the window)
+ * 5. Interactive Wall Clock (Mounted flush on white plank wall to the right of the window)
  * Clicking cycles time-of-day lighting modes; hands smoothly reflect active Sydney / preview hour.
  */
 export function WallClockProp({

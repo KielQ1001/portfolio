@@ -44,7 +44,7 @@ export const APP_REGISTRY = {
   preview: {
     appId: 'preview',
     appName: 'Preview',
-    title: 'Alex_Rivera_Resume.pdf — Preview',
+    title: 'Kiel_Quinn_Resume.pdf — Preview',
     defaultSize: { width: 720, height: 480 },
     defaultPosition: { x: 118, y: 32 },
   },
