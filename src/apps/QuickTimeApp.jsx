@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Film, Pause, Play, Sparkles, Volume2, VolumeX } from 'lucide-react'
+import { assetUrl } from '../utils/assetUrl'
 
 const SAMPLE_DURATION = 16
 
@@ -142,7 +143,7 @@ export default function QuickTimeApp() {
         {/* Local HTML5 Video Element (metadata preloaded lazily) */}
         <video
           ref={videoRef}
-          src="/demo.mp4"
+          src={assetUrl('demo.mp4')}
           preload="metadata"
           playsInline
           muted={isMuted}

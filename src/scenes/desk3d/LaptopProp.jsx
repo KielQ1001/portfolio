@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { assetUrl } from '../../utils/assetUrl'
 
-const LAPTOP_MODEL_PATH = '/models/laptop.glb'
+const LAPTOP_MODEL_PATH = assetUrl('models/laptop.glb')
 useGLTF.preload(LAPTOP_MODEL_PATH)
 
 // Scale laptop.glb (native base width 30.4) to match the exact 1.28 desk width of the previous laptop

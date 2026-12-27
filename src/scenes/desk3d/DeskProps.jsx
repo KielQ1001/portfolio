@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { assetUrl } from '../../utils/assetUrl'
 
 const MODEL_PATHS = {
-  deskLamp: '/models/desk_lamp.glb',
-  fidgetSpinner: '/models/fidget_spinner__hand_spinner/scene.gltf',
-  plant: '/models/potted_plant_04_1k/potted_plant_04_1k.gltf',
-  pen: '/models/the_pen.glb',
-  clock: '/models/wall_clock_1k/wall_clock_1k.gltf',
+  deskLamp: assetUrl('models/desk_lamp.glb'),
+  fidgetSpinner: assetUrl('models/fidget_spinner__hand_spinner/scene.gltf'),
+  plant: assetUrl('models/potted_plant_04_1k/potted_plant_04_1k.gltf'),
+  pen: assetUrl('models/the_pen.glb'),
+  clock: assetUrl('models/wall_clock_1k/wall_clock_1k.gltf'),
 }
 
 Object.values(MODEL_PATHS).forEach((path) => useGLTF.preload(path))

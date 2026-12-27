@@ -2,9 +2,10 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { assetUrl } from '../../utils/assetUrl'
 import { createCertificateMaps, useProceduralMaps } from './materials'
 
-const FRAME_MODEL_PATH = '/models/picture_frame.glb'
+const FRAME_MODEL_PATH = assetUrl('models/picture_frame.glb')
 useGLTF.preload(FRAME_MODEL_PATH)
 
 const NO_RAYCAST = () => null
