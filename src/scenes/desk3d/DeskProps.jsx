@@ -239,59 +239,125 @@ export function DeskLampProp({
 
 /**
  * 2. Fidget Spinner (/models/fidget_spinner__hand_spinner/scene.gltf — Left Desk beside Resume)
- * Click to give it a satisfying damped spin!
+ * Centered strictly on its true bearing hub (Object_106) so it spins with zero wobble:
+ * top/bottom finger caps stay stationary while the 3-lobed body & outer bearings coast smoothly.
+ * Repeated clicks stack velocity up to high RPM!
  */
 export function FidgetSpinnerProp({
   position = [-1.28, 0, -0.38],
   rotation = [0, 0.42, 0],
+  isHovered = false,
+  onHoverChange,
   interactive = true,
 }) {
   const { scene } = useGLTF(MODEL_PATHS.fidgetSpinner)
-  const spinRef = useRef(null)
+  const rotorRef = useRef(null)
+  const hoverGroupRef = useRef(null)
   const spinVelocityRef = useRef(0)
 
-  const { model, hitboxSize, hitboxCenter } = useMemo(() => {
-    const normalized = normalizeGltfScene(scene, {
-      targetWidth: 0.24,
-      align: 'desk',
-      envMapIntensity: 0.65,
-    })
+  const { capsModel, rotorModel, hitboxSize, hitboxCenter } = useMemo(() => {
+    // Build two synchronized normalized clones: stationary center finger caps vs spinning rotor
+    const buildClone = () => {
+      const c = scene.clone(true)
+      c.updateMatrixWorld(true)
+      return c
+    }
+
+    const full = buildClone()
+    const totalBox = new THREE.Box3().setFromObject(full)
+    const totalSize = new THREE.Vector3()
+    totalBox.getSize(totalSize)
+    const scale = 0.24 / Math.max(totalSize.x, 0.0001)
+
+    // Find true bearing hub center from Object_106 (center ball bearing) so spin has ZERO wobble
+    const hubCenter = new THREE.Vector3()
+    const hubNode = full.getObjectByName('Object_106') || full.getObjectByName('Object_22')
+    if (hubNode) {
+      new THREE.Box3().setFromObject(hubNode).getCenter(hubCenter)
+    } else {
+      totalBox.getCenter(hubCenter)
+    }
 
     const noopRaycast = () => null
-    normalized.traverse((child) => {
-      if (child.isMesh) {
-        child.raycast = noopRaycast
-      }
-    })
+    const alignAndStyle = (root, keepCapsOnly) => {
+      root.scale.setScalar(scale)
+      root.position.set(
+        -hubCenter.x * scale,
+        -totalBox.min.y * scale,
+        -hubCenter.z * scale,
+      )
 
-    normalized.updateMatrixWorld(true)
-    const box = new THREE.Box3().setFromObject(normalized)
-    const size = new THREE.Vector3()
-    const center = new THREE.Vector3()
-    box.getSize(size)
-    box.getCenter(center)
+      const capNames = new Set(['Object_6', 'Object_22'])
+      const capsSubtree = new Set()
+      capNames.forEach((name) => {
+        const node = root.getObjectByName(name)
+        if (node) {
+          node.traverse((child) => capsSubtree.add(child))
+        }
+      })
+
+      root.traverse((child) => {
+        if (!child.isMesh) return
+        const isCap = capsSubtree.has(child)
+        child.visible = keepCapsOnly ? isCap : !isCap
+        child.castShadow = child.visible
+        child.receiveShadow = child.visible
+        child.raycast = noopRaycast
+        if (child.material) {
+          const mats = Array.isArray(child.material)
+            ? child.material.map((m) => m.clone())
+            : [child.material.clone()]
+          mats.forEach((m) => {
+            if ('envMapIntensity' in m) {
+              m.envMapIntensity = 0.65
+            }
+          })
+          child.material = Array.isArray(child.material) ? mats : mats[0]
+        }
+      })
+
+      root.updateMatrixWorld(true)
+      return root
+    }
+
+    const caps = alignAndStyle(full, true)
+    const rotor = alignAndStyle(buildClone(), false)
+    const normalizedH = totalSize.y * scale
 
     return {
-      model: normalized,
-      hitboxSize: [
-        Math.max(0.18, size.x * 1.15),
-        Math.max(0.08, size.y * 1.4),
-        Math.max(0.18, size.z * 1.15),
-      ],
-      hitboxCenter: [center.x, center.y, center.z],
+      capsModel: caps,
+      rotorModel: rotor,
+      hitboxSize: [0.3, Math.max(0.11, normalizedH * 2.2), 0.3],
+      hitboxCenter: [0, Math.max(0.055, normalizedH * 0.6), 0],
     }
   }, [scene])
 
   useFrame((_state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
-    if (spinRef.current && spinVelocityRef.current > 0.01) {
-      spinRef.current.rotation.y += spinVelocityRef.current * delta
+
+    if (rotorRef.current && spinVelocityRef.current > 0.02) {
+      rotorRef.current.rotation.y += spinVelocityRef.current * delta
+      // Low-friction ceramic bearing coasting (~5-6s smooth spin-down)
       spinVelocityRef.current = THREE.MathUtils.damp(
         spinVelocityRef.current,
         0,
-        1.4,
+        0.55,
         delta,
       )
+      if (spinVelocityRef.current < 0.03) {
+        spinVelocityRef.current = 0
+      }
+    }
+
+    if (hoverGroupRef.current) {
+      const targetScale = isHovered ? 1.045 : 1.0
+      const next = THREE.MathUtils.damp(
+        hoverGroupRef.current.scale.x,
+        targetScale,
+        8,
+        delta,
+      )
+      hoverGroupRef.current.scale.setScalar(next)
     }
   })
 
@@ -300,17 +366,28 @@ export function FidgetSpinnerProp({
       {interactive && (
         <mesh
           position={hitboxCenter}
+          onPointerOver={(event) => {
+            event.stopPropagation()
+            onHoverChange?.('spinner')
+          }}
+          onPointerOut={(event) => {
+            event.stopPropagation()
+            onHoverChange?.(null)
+          }}
           onClick={(event) => {
             event.stopPropagation()
-            spinVelocityRef.current = Math.min(28, spinVelocityRef.current + 14)
+            spinVelocityRef.current = Math.min(68, spinVelocityRef.current + 28)
           }}
         >
           <boxGeometry args={hitboxSize} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <group ref={spinRef}>
-        <primitive object={model} />
+      <group ref={hoverGroupRef}>
+        <primitive object={capsModel} />
+        <group ref={rotorRef}>
+          <primitive object={rotorModel} />
+        </group>
       </group>
     </group>
   )

@@ -7,6 +7,7 @@ const HOVER_LABELS = {
   resume: 'Resume',
   'cert-ibm': 'IBM Certificate',
   'cert-google': 'Google Certificate',
+  spinner: 'Fidget spinner',
   contact: 'Email me',
   windowView: 'Window',
   clock: 'Time of day',

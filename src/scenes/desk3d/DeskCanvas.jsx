@@ -161,7 +161,11 @@ export default function DeskCanvas({
 
         {/* Loaded & Box3-normalized GLTF/GLB Desk & Wall Props */}
         <DeskLampProp lighting={lighting} />
-        <FidgetSpinnerProp interactive={interactive} />
+        <FidgetSpinnerProp
+          isHovered={hoveredTarget === 'spinner'}
+          onHoverChange={onHoverChange}
+          interactive={interactive}
+        />
         <PottedPlantProp />
 
         {/* Interactive Framed Coursera Certificates (replace fancy_picture_frame_01_1k) */}
