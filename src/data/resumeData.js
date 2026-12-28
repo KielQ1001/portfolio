@@ -54,7 +54,7 @@ export const resumeData = {
       stack: 'React, Vite, Tailwind CSS, Three.js / R3F, Framer Motion',
       period: '2026',
       description:
-        'Interactive 3D studio desk transitioning seamlessly into a browser-native macOS desktop shell with physical 3D paper pickup, local-first apps, fuzzy-search terminal, and live Sydney time-of-day lighting.',
+        'Interactive 3D studio desk transitioning seamlessly into a browser-native Windows 11 desktop shell with physical 3D paper pickup, local-first apps, fuzzy-search PowerShell, and live Sydney time-of-day lighting.',
     },
   ],
   education: [

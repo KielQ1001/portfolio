@@ -2,21 +2,21 @@ import { useCallback } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import AppPlaceholder from '../apps/AppPlaceholder'
-import BrowserApp from '../apps/BrowserApp'
-import FinderApp from '../apps/FinderApp'
-import NotesApp from '../apps/NotesApp'
-import PreviewApp from '../apps/PreviewApp'
-import QuickTimeApp from '../apps/QuickTimeApp'
+import ChromeApp from '../apps/ChromeApp'
+import FileExplorerApp from '../apps/FileExplorerApp'
+import MediaPlayerApp from '../apps/MediaPlayerApp'
+import NotepadApp from '../apps/NotepadApp'
+import PdfViewerApp from '../apps/PdfViewerApp'
+import PowerShellApp from '../apps/PowerShellApp'
+import RecycleBinApp from '../apps/RecycleBinApp'
 import SettingsApp from '../apps/SettingsApp'
-import TerminalApp from '../apps/TerminalApp'
-import TrashApp from '../apps/TrashApp'
 import BootScreen from '../os/BootScreen'
 import DesktopShell from '../os/DesktopShell'
 
 /**
- * Live 3D-Attached Laptop OS Overlay with Pear Boot Sequence & Power-Down:
- * - Pre-mounts DesktopShell underneath so saved localStorage wallpaper, MenuBar, Icons,
- *   and Dock are already rendered when BootScreen crossfades out.
+ * Live 3D-Attached Windows 11 Laptop OS Overlay with MSI Boot Sequence & Power-Down:
+ * - Pre-mounts DesktopShell underneath so saved localStorage wallpaper, desktop shortcuts,
+ *   and Windows 11 Taskbar are already rendered when BootScreen crossfades out.
  * - Starts on solid #0a0b0d black matching the 3D powered-off obsidian screen glass
  *   for an invisible WebGL-to-DOM handoff.
  * - Blocks clicks on the desktop until laptopPhase === 'ready'.
@@ -28,34 +28,41 @@ export default function LaptopScene({
   onBackToDesk,
   screenOverlayRef,
 }) {
-  const renderApp = useCallback((win, bounds) => {
+  const renderApp = useCallback((win, bounds, titleBar) => {
     switch (win.appId) {
-      case 'finder':
+      case 'explorer':
         return (
-          <FinderApp
+          <FileExplorerApp
             key={
               win.launchParams?.folderId
-                ? `finder-${win.launchNonce}`
-                : 'finder-default'
+                ? `explorer-${win.launchNonce}`
+                : 'explorer-default'
             }
-            initialFolder={win.launchParams?.folderId || 'about'}
+            initialFolder={win.launchParams?.folderId || null}
             bounds={bounds}
+            titleBar={titleBar}
           />
         )
-      case 'notes':
-        return <NotesApp />
+      case 'chrome':
+        return <ChromeApp titleBar={titleBar} />
+      case 'notepad':
+        return (
+          <NotepadApp
+            incomingFile={win.launchParams || null}
+            launchNonce={win.launchNonce || 0}
+            titleBar={titleBar}
+          />
+        )
+      case 'powershell':
+        return <PowerShellApp bounds={bounds} />
+      case 'media':
+        return <MediaPlayerApp />
       case 'settings':
         return <SettingsApp />
-      case 'browser':
-        return <BrowserApp />
-      case 'preview':
-        return <PreviewApp />
-      case 'terminal':
-        return <TerminalApp bounds={bounds} />
-      case 'quicktime':
-        return <QuickTimeApp />
-      case 'trash':
-        return <TrashApp />
+      case 'pdf':
+        return <PdfViewerApp />
+      case 'recycle':
+        return <RecycleBinApp />
       default:
         return <AppPlaceholder appId={win.appId} appName={win.appName} />
     }
@@ -91,7 +98,7 @@ export default function LaptopScene({
         }}
         className="fixed overflow-hidden rounded-[3px] bg-[#0a0b0d]"
       >
-        {/* Pre-mounted DesktopShell (non-interactive until Pear boot crossfade completes) */}
+        {/* Pre-mounted DesktopShell (non-interactive until MSI boot crossfade completes) */}
         <div
           className={`h-full w-full ${
             isReady ? 'pointer-events-auto' : 'pointer-events-none'
@@ -105,7 +112,7 @@ export default function LaptopScene({
           <div className="absolute inset-0 z-50 bg-[#0a0b0d]" />
         )}
 
-        {/* Crisp ~1.45s Pear Boot Sequence */}
+        {/* Crisp ~1.45s MSI / Windows 11 Boot Sequence */}
         {isBooting && <BootScreen onComplete={onBootComplete} />}
 
         {/* Smooth 200ms fade-to-black power-down veil on exit */}

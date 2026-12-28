@@ -3,7 +3,7 @@ import { resumeData } from '../data/resumeData'
 
 /**
  * Shared single-source-of-truth Resume document rendered from /src/data/resumeData.js.
- * Used inside macOS PreviewApp (paginated & reading views) and the root @media print layout.
+ * Used inside Windows 11 PdfViewerApp (fit-width & reading views) and the root @media print layout.
  */
 export default function ResumeDocument({ compact = false }) {
   return (

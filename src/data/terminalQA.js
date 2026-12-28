@@ -64,7 +64,7 @@ export const terminalQA = [
     ],
     tags: ['wisetickets', 'bad-debt-tool', 'portfolio-os', 'react'],
     answer:
-      'Key builds include WiseTickets (live multi-tenant SaaS at wisetickets.co.uk with React, TanStack Query, Node.js, MongoDB & AWS), Bad Debt Report Tool (Funding Circle browser CSV calculator cutting reports from 30+ min to seconds), a Python/OCR/Zendesk API pipeline across ~1,200 estate accounts, and Portfolio OS. Run `open finder` or `open browser` to explore.',
+      'Key builds include WiseTickets (live multi-tenant SaaS at wisetickets.co.uk with React, TanStack Query, Node.js, MongoDB & AWS), Bad Debt Report Tool (Funding Circle browser CSV calculator cutting reports from 30+ min to seconds), a Python/OCR/Zendesk API pipeline across ~1,200 estate accounts, and Portfolio OS. Run `open explorer` or `open chrome` to explore.',
   },
   {
     id: 'wisetickets',
@@ -171,7 +171,7 @@ export const terminalQA = [
     ],
     tags: ['email', 'github', 'linkedin'],
     answer:
-      'Email: klquinn12@gmail.com · GitHub: github.com/KielQ1001 · LinkedIn: linkedin.com/in/kiel-quinn-16a813310 · Live App: wisetickets.co.uk. Run `open browser` for clickable bookmark cards.',
+      'Email: klquinn12@gmail.com · GitHub: github.com/KielQ1001 · LinkedIn: linkedin.com/in/kiel-quinn-16a813310 · Live App: wisetickets.co.uk. Run `open chrome` for clickable bookmark cards.',
   },
   {
     id: 'architecture',
@@ -188,6 +188,6 @@ export const terminalQA = [
     ],
     tags: ['static', 'r3f', 'local-first'],
     answer:
-      '100% static frontend built with React 19, Vite, Tailwind CSS v4, Framer Motion, React Three Fiber, and Fuse.js — zero backend or database. Notes, wallpapers, and Dock preferences persist in localStorage, and all portfolio content lives cleanly in /src/data/.',
+      '100% static frontend built with React 19, Vite, Tailwind CSS v4, Framer Motion, React Three Fiber, and Fuse.js — zero backend or database. Notepad scratchpads and stock Windows 11 wallpapers persist in localStorage, and all portfolio content lives cleanly in /src/data/.',
   },
 ]

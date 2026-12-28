@@ -75,10 +75,10 @@ export const filesystemFolders = [
         kind: 'preview',
         title: 'Kiel_Quinn_Resume.pdf',
         date: 'PDF · Printable',
-        role: 'Curriculum Vitae · Opens in Preview',
+        role: 'Curriculum Vitae · Opens in PDF Viewer',
         tags: ['Resume', 'PDF', 'Printable'],
         summary:
-          'Full engineering resume rendered from /src/data/resumeData.js. Click to open directly in macOS Preview.',
+          'Full engineering resume rendered from /src/data/resumeData.js. Click to open directly in the Windows 11 PDF Viewer.',
         body: [],
         highlights: [],
         links: [],
@@ -266,15 +266,15 @@ export const filesystemFolders = [
         role: 'Creator · Independent Build',
         tags: ['React', 'React Three Fiber', 'Framer Motion', 'Tailwind CSS', 'Vite'],
         summary:
-          'An interactive 3D studio desk that zooms seamlessly into a calm light-mode macOS portfolio shell — 100% static with localStorage persistence.',
+          'An interactive 3D studio desk that zooms seamlessly into a browser-native Windows 11 portfolio shell — 100% static with localStorage persistence.',
         body: [
-          'Built as an alternative to standard scrolling portfolio templates. Visitors start at a sunlit 3D studio desk with interactive props (a hinged 3D laptop with a parody Pear boot animation, pick-up cotton resume paper, an executive pen contact card, a live Sydney time-of-day wall clock, and a panoramic window view) and dolly straight into a working desktop environment.',
-          'All portfolio data lives cleanly in /src/data/, while Notes, Wallpapers, and Dock preferences persist locally in the browser with zero backend infrastructure.',
+          'Built as an alternative to standard scrolling portfolio templates. Visitors start at a sunlit 3D studio desk with interactive props (a hinged 3D laptop with an MSI Windows 11 boot sequence, pick-up cotton resume paper, framed Coursera certificates, an executive pen contact card, a live Sydney time-of-day wall clock, and a panoramic window view) and dolly straight into a working desktop environment.',
+          'All portfolio data lives cleanly in /src/data/, while Notepad scratchpads and stock Windows 11 wallpapers persist locally in the browser with zero backend infrastructure.',
         ],
         highlights: [
           'React Three Fiber studio scene with GLTF/PBR materials, live Sydney day/night lighting, and damped camera transitions',
-          'Browser-native macOS shell with draggable clamped windows, magnifying Dock, Finder, Notes, Browser, Preview, and fuzzy-search Terminal',
-          'Single-source-of-truth resume rendered simultaneously onto the 3D cotton sheet, macOS Preview app, and @media print layout',
+          'Browser-native Windows 11 shell with Mica Taskbar, Start Menu, File Explorer, Chrome, Notepad, PowerShell, Media Player, Settings, and Recycle Bin',
+          'Single-source-of-truth resume rendered simultaneously onto the 3D cotton sheet, Windows 11 PDF Viewer, and @media print layout',
         ],
         links: [
           {

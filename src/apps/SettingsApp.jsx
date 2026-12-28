@@ -1,71 +1,43 @@
 import { useState } from 'react'
-import { Check, Image, Info, PanelBottom } from 'lucide-react'
-import { wallpapers } from '../data/wallpapers'
+import { Check, Laptop, Paintbrush } from 'lucide-react'
+import { getWallpaperById, wallpapers } from '../data/wallpapers'
+import { OS_ICONS } from '../os/osIcons'
 import { useWindowManager } from '../os/WindowContext'
 
 const SECTIONS = [
-  { id: 'wallpaper', label: 'Wallpaper', icon: Image },
-  { id: 'dock', label: 'Dock', icon: PanelBottom },
-  { id: 'about', label: 'About', icon: Info },
+  { id: 'personalization', label: 'Personalization', icon: Paintbrush },
+  { id: 'system', label: 'System', icon: Laptop },
 ]
 
-function WallpaperSwatchPreview({ wallpaper }) {
-  const { palette } = wallpaper
-  return (
-    <div
-      style={{ background: wallpaper.backgroundStyle }}
-      className="relative h-24 w-full overflow-hidden rounded-lg border border-stone-900/10"
-    >
-      <svg
-        viewBox="0 0 240 140"
-        preserveAspectRatio="xMidYMid slice"
-        className="h-full w-full"
-        aria-hidden="true"
-      >
-        <path
-          d="M142 140 L142 64 C142 36 165 14 194 14 C223 14 246 36 246 64 L246 140 Z"
-          fill={palette.terracotta}
-          opacity="0.55"
-        />
-        <path
-          d="M154 140 L154 70 C154 48 172 30 194 30 C216 30 234 48 234 70 L234 140 Z"
-          fill={palette.cream}
-          opacity="0.45"
-        />
-        <path
-          d="M-8 98 L94 76 L94 140 L-8 140 Z"
-          fill={palette.cream}
-          opacity="0.72"
-        />
-        {/* Miniature menu bar & dock hint */}
-        <rect x="0" y="0" width="240" height="8" fill="#ffffff" opacity="0.6" />
-        <rect x="86" y="122" width="68" height="10" rx="4" fill="#ffffff" opacity="0.55" />
-      </svg>
-    </div>
-  )
-}
-
 export default function SettingsApp() {
-  const {
-    wallpaperId,
-    setWallpaper,
-    dockMagnification,
-    setDockMagnification,
-  } = useWindowManager()
-  const [activeSection, setActiveSection] = useState('wallpaper')
+  const { wallpaperId, setWallpaper } = useWindowManager()
+  const [activeSection, setActiveSection] = useState('personalization')
+
+  const activeWallpaper = getWallpaperById(wallpaperId)
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-white text-stone-800 select-none">
-      {/* Left Settings Sidebar */}
+    <div className="flex h-full w-full overflow-hidden bg-[#f3f3f3] text-zinc-900 select-none">
+      {/* Windows 11 Settings Left Navigation Pane */}
       <aside
-        aria-label="System Settings categories"
-        className="flex w-40 shrink-0 flex-col border-r border-stone-900/[0.07] bg-[#f6f3ee]/85 p-2.5 sm:w-44"
+        aria-label="Settings navigation"
+        className="flex w-44 shrink-0 flex-col border-r border-zinc-200/90 bg-[#f3f3f3] p-2.5 sm:w-52"
       >
-        <div className="px-2 pt-1 pb-2 text-[10.5px] font-semibold tracking-wider text-stone-400 uppercase">
-          Preferences
+        {/* User Account Header */}
+        <div className="mb-3 flex items-center gap-2.5 rounded-md px-2 py-2">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0067c0] text-xs font-semibold text-white">
+            KQ
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-[12.5px] font-semibold text-zinc-900">
+              Kiel Quinn
+            </div>
+            <div className="truncate text-[10.5px] text-zinc-500">
+              klquinn12@gmail.com
+            </div>
+          </div>
         </div>
 
-        <nav className="flex flex-col gap-0.5">
+        <nav className="flex flex-col gap-1">
           {SECTIONS.map(({ id, label, icon: Icon }) => {
             const isSelected = activeSection === id
             return (
@@ -73,17 +45,23 @@ export default function SettingsApp() {
                 key={id}
                 type="button"
                 onClick={() => setActiveSection(id)}
-                className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/50 ${
+                className={`relative flex w-full cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-left text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067c0]/40 ${
                   isSelected
-                    ? 'bg-stone-900/[0.08] font-medium text-stone-950'
-                    : 'text-stone-600 hover:bg-stone-900/[0.04] hover:text-stone-900'
+                    ? 'bg-black/[0.06] font-medium text-zinc-950'
+                    : 'text-zinc-700 hover:bg-black/[0.04]'
                 }`}
               >
+                {isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-2 bottom-2 left-0.5 w-[3px] rounded-full bg-[#0067c0]"
+                  />
+                )}
                 <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    isSelected ? 'text-[#9a5b3f]' : 'text-stone-500'
+                  className={`h-4 w-4 shrink-0 ${
+                    isSelected ? 'text-[#0067c0]' : 'text-zinc-500'
                   }`}
-                  strokeWidth={1.85}
+                  strokeWidth={1.8}
                 />
                 <span>{label}</span>
               </button>
@@ -91,168 +69,159 @@ export default function SettingsApp() {
           })}
         </nav>
 
-        <div className="mt-auto border-t border-stone-900/[0.06] px-2 pt-2.5 text-[10.5px] text-stone-400">
-          Saved in localStorage
+        <div className="mt-auto px-2.5 pt-2 text-[10.5px] text-zinc-400">
+          Preferences saved locally
         </div>
       </aside>
 
-      {/* Right Settings Content Pane */}
-      <section className="flex-1 overflow-y-auto bg-[#fcfbf9] p-5 sm:p-6">
-        {activeSection === 'wallpaper' && (
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight text-stone-950">
-              Wallpaper
+      {/* Windows 11 Settings Content Area */}
+      <section className="flex-1 overflow-y-auto bg-[#f9f9f9] p-5 sm:p-6">
+        {activeSection === 'personalization' && (
+          <div className="max-w-xl">
+            <h1 className="text-lg font-semibold tracking-tight text-zinc-950">
+              Personalization <span className="font-normal text-zinc-400">›</span>{' '}
+              Background
             </h1>
-            <p className="mt-0.5 text-xs text-stone-500">
-              Choose a calm minimalist backdrop for the desktop shell. Changes apply
-              live and save automatically.
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Choose a stock Windows 11 wallpaper for your desktop. Changes apply
+              immediately and persist across reloads.
             </p>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {wallpapers.map((wp) => {
-                const isSelected = wp.id === wallpaperId
-                return (
-                  <button
-                    key={wp.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setWallpaper(wp.id)}
-                    className={`group flex cursor-pointer flex-col rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a5b3f]/40 ${
-                      isSelected
-                        ? 'border-[#9a5b3f] bg-white shadow-[0_6px_18px_rgba(40,28,18,0.08)]'
-                        : 'border-stone-200/90 bg-white/80 hover:border-stone-300 hover:bg-white'
-                    }`}
-                  >
-                    <div className="relative w-full">
-                      <WallpaperSwatchPreview wallpaper={wp} />
-                      {isSelected && (
-                        <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900 text-white shadow">
-                          <Check className="h-3 w-3" strokeWidth={2.5} />
-                        </span>
-                      )}
+            {/* Live Monitor Wallpaper Preview */}
+            <div className="mt-4 overflow-hidden rounded-xl border border-zinc-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative aspect-16/10 w-full shrink-0 overflow-hidden rounded-lg border-[3px] border-zinc-900 bg-zinc-900 shadow-sm sm:w-52">
+                  <img
+                    src={activeWallpaper.imageUrl}
+                    alt={activeWallpaper.name}
+                    draggable={false}
+                    className="h-full w-full object-cover"
+                  />
+                  {/* Miniature centered Windows 11 taskbar hint */}
+                  <div className="absolute inset-x-0 bottom-0 flex h-3.5 items-center justify-center bg-black/55 backdrop-blur-xs">
+                    <div className="flex gap-1">
+                      <span className="h-1.5 w-1.5 rounded-[1px] bg-[#60cdff]" />
+                      <span className="h-1.5 w-1.5 rounded-[1px] bg-white/70" />
+                      <span className="h-1.5 w-1.5 rounded-[1px] bg-white/70" />
+                      <span className="h-1.5 w-1.5 rounded-[1px] bg-white/70" />
                     </div>
-                    <div className="mt-2.5 px-0.5">
-                      <div className="text-xs font-semibold text-stone-900">
-                        {wp.name}
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-stone-500">
-                        {wp.description}
-                      </p>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {activeSection === 'dock' && (
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight text-stone-950">
-              Dock
-            </h1>
-            <p className="mt-0.5 text-xs text-stone-500">
-              Customize pointer behavior on the bottom application dock.
-            </p>
-
-            <div className="mt-4 divide-y divide-stone-200/80 rounded-xl border border-stone-200/85 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-              <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-                <div>
-                  <div className="text-xs font-semibold text-stone-900">
-                    Dock Magnification
                   </div>
-                  <p className="mt-0.5 text-[11.5px] text-stone-500">
-                    Smoothly enlarge icons as the pointer glides across the Dock.
+                </div>
+
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[#0067c0]">
+                    Current background
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-zinc-950">
+                    {activeWallpaper.name}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                    {activeWallpaper.description}
                   </p>
                 </div>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={dockMagnification}
-                  aria-label="Dock Magnification"
-                  onClick={() => setDockMagnification(!dockMagnification)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a5b3f]/40 ${
-                    dockMagnification ? 'bg-[#9a5b3f]' : 'bg-stone-300'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
-                      dockMagnification ? 'translate-x-[22px]' : 'translate-x-[3px]'
-                    }`}
-                  />
-                </button>
               </div>
+            </div>
 
-              <div className="flex items-center justify-between px-4 py-3 text-xs text-stone-500">
-                <span>Current status</span>
-                <span className="font-medium text-stone-800">
-                  {dockMagnification ? 'Enabled' : 'Disabled'}
-                </span>
+            {/* Selectable Stock Wallpapers Card */}
+            <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+              <div className="text-xs font-semibold text-zinc-900">
+                Choose a photo
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {wallpapers.map((wp) => {
+                  const isSelected = wp.id === wallpaperId
+                  return (
+                    <button
+                      key={wp.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setWallpaper(wp.id)}
+                      className={`group flex cursor-pointer flex-col overflow-hidden rounded-lg border-2 p-1.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0067c0]/50 ${
+                        isSelected
+                          ? 'border-[#0067c0] bg-[#f4f9ff]'
+                          : 'border-zinc-200 bg-white hover:border-zinc-300'
+                      }`}
+                    >
+                      <div className="relative aspect-16/10 w-full overflow-hidden rounded-md bg-zinc-900">
+                        <img
+                          src={wp.imageUrl}
+                          alt={wp.name}
+                          loading="lazy"
+                          draggable={false}
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        />
+                        {isSelected && (
+                          <span className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0067c0] text-white shadow">
+                            <Check className="h-3 w-3" strokeWidth={2.5} />
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-1.5 truncate px-1 text-[11.5px] font-medium text-zinc-900">
+                        {wp.name}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </div>
         )}
 
-        {activeSection === 'about' && (
-          <div className="select-text">
-            <h1 className="text-sm font-semibold tracking-tight text-stone-950">
-              About Portfolio OS
+        {activeSection === 'system' && (
+          <div className="max-w-xl select-text">
+            <h1 className="text-lg font-semibold tracking-tight text-zinc-950">
+              System <span className="font-normal text-zinc-400">›</span> About
             </h1>
-            <p className="mt-0.5 text-xs text-stone-500">
-              Minimalist static portfolio environment running locally in your browser.
+            <p className="mt-0.5 text-xs text-zinc-500">
+              Device specifications and Windows 11 portfolio environment details.
             </p>
 
-            <div className="mt-4 rounded-xl border border-stone-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+            <div className="mt-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-[#f6f1ea] text-stone-800">
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-5 w-5"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M3.25 13V7.6C3.25 4.95 5.38 2.8 8 2.8C10.62 2.8 12.75 4.95 12.75 7.6V13"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="8" cy="8.2" r="1.4" fill="currentColor" />
-                  </svg>
-                </div>
+                <img
+                  src={OS_ICONS.settings}
+                  alt=""
+                  draggable={false}
+                  className="h-10 w-10 object-contain"
+                />
                 <div>
-                  <div className="text-sm font-semibold text-stone-950">
-                    Portfolio OS
+                  <div className="text-sm font-semibold text-zinc-950">
+                    MSI-KIEL-WORKSTATION
                   </div>
-                  <div className="text-xs text-stone-500">
-                    Static Frontend Edition · Phase 3B
+                  <div className="text-xs text-zinc-500">
+                    Windows 11 Pro · Static Portfolio Edition
                   </div>
                 </div>
               </div>
 
-              <dl className="mt-5 divide-y divide-stone-100 text-xs">
-                <div className="flex justify-between py-2">
-                  <dt className="text-stone-500">Renderer</dt>
-                  <dd className="font-medium text-stone-800">
-                    React 19 · Vite · Tailwind CSS
+              <dl className="mt-5 divide-y divide-zinc-100 text-xs">
+                <div className="flex justify-between py-2.5">
+                  <dt className="text-zinc-500">Owner</dt>
+                  <dd className="font-medium text-zinc-900">
+                    Kiel Quinn · Junior Frontend / React Developer
                   </dd>
                 </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-stone-500">3D Studio & Motion</dt>
-                  <dd className="font-medium text-stone-800">
+                <div className="flex justify-between py-2.5">
+                  <dt className="text-zinc-500">Frontend Stack</dt>
+                  <dd className="font-medium text-zinc-900">
+                    React 19 · Vite · Tailwind CSS v4
+                  </dd>
+                </div>
+                <div className="flex justify-between py-2.5">
+                  <dt className="text-zinc-500">3D Desk & Motion</dt>
+                  <dd className="font-medium text-zinc-900">
                     React Three Fiber · Framer Motion
                   </dd>
                 </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-stone-500">Persistence</dt>
-                  <dd className="font-medium text-stone-800">
-                    localStorage only (zero backend)
+                <div className="flex justify-between py-2.5">
+                  <dt className="text-zinc-500">Storage</dt>
+                  <dd className="font-medium text-zinc-900">
+                    Browser localStorage (100% static)
                   </dd>
                 </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-stone-500">Content Source</dt>
-                  <dd className="font-mono text-[11px] text-stone-700">/src/data/</dd>
+                <div className="flex justify-between py-2.5">
+                  <dt className="text-zinc-500">Content Layer</dt>
+                  <dd className="font-mono text-[11px] text-zinc-700">/src/data/</dd>
                 </div>
               </dl>
             </div>
