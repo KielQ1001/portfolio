@@ -1,33 +1,31 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { assetUrl } from '../../utils/assetUrl'
+import { preloadMeshoptGLTF, useMeshoptGLTF } from './gltfLoader'
 import { createCertificateMaps, useProceduralMaps } from './materials'
 
 const FRAME_MODEL_PATH = assetUrl('models/picture_frame.glb')
-useGLTF.preload(FRAME_MODEL_PATH)
+preloadMeshoptGLTF(FRAME_MODEL_PATH)
 
 const NO_RAYCAST = () => null
+const EPS = 0.0005
 
-// Outer frame dimensions (picture_frame.glb native size: 2.0 x 1.3333 x 0.18, inner opening: 1.6666 x 1.0)
-// Scaled cleanly so inner opening (0.4125 x 0.31125) frames the 1024x791 (1.2946) certificate with crisp margin
 const FRAME_OUTER_W = 0.495
 const FRAME_OUTER_H = 0.415
 const SCALE_X = FRAME_OUTER_W / 2.0
 const SCALE_Y = FRAME_OUTER_H / 1.333333
 const SCALE_Z = SCALE_Y
-const FRAME_DEPTH = 0.18 * SCALE_Z // ~0.056
+const FRAME_DEPTH = 0.18 * SCALE_Z
 
 const BACKING_W = 0.422
 const BACKING_H = 0.32
 const CERT_W = 0.398
-const CERT_H = 0.3075 // exact 1024 / 791 = 1.2946 aspect ratio
+const CERT_H = 0.3075
 
-// Camera during pickup: pos [0, 1.52, 3.12] -> target [0, 0.88, 0] (pitch = -0.2023 rad)
 const PICKUP_BASE_ROT_X = -0.2023
-const FULL_VIEW_POS = [0, 1.359, 2.336] // d = 0.80 (~80% viewport height, full framed cert readable)
-const ZOOMED_BASE_POS = [0, 1.411, 2.591] // d = 0.54 (closer read, ~87% inner cert height)
+const FULL_VIEW_POS = [0, 1.359, 2.336]
+const ZOOMED_BASE_POS = [0, 1.411, 2.591]
 
 export default function CertificateFrameProp({
   cert,
@@ -36,13 +34,14 @@ export default function CertificateFrameProp({
   isZoomed = false,
   scrollOffset = 0,
   isNightPhase = false,
+  isWebGLFrozen = false,
   onHoverChange,
   onSelect,
   onPutBack,
   onToggleZoom,
   interactive = true,
 }) {
-  const { scene } = useGLTF(FRAME_MODEL_PATH)
+  const { scene } = useMeshoptGLTF(FRAME_MODEL_PATH)
   const frameGroupRef = useRef(null)
   const certMatRef = useRef(null)
   const scrimMatRef = useRef(null)
@@ -53,7 +52,6 @@ export default function CertificateFrameProp({
     createCertificateMaps(cert.imageUrl),
   )
 
-  // Clone picture_frame.glb once per certificate, preserving embedded PBR maps and disabling child raycasting
   const frameModel = useMemo(() => {
     const clone = scene.clone(true)
     clone.traverse((child) => {
@@ -79,7 +77,10 @@ export default function CertificateFrameProp({
   const restPos = cert.position
 
   useFrame((state, rawDelta) => {
+    if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
+    let moving = false
+    let frameMoved = false
 
     if (frameGroupRef.current) {
       const panShift = isZoomed ? scrollOffset * 0.1 : 0
@@ -99,7 +100,6 @@ export default function CertificateFrameProp({
           : FULL_VIEW_POS[2]
         : restPos[2] + (isHovered ? 0.025 : 0)
 
-      // Gentle cursor-driven handheld tilt (±2° full view, ±1° zoomed)
       const tiltAmp = isZoomed ? 0.016 : 0.035
       const targetRotX = isPickedUp
         ? PICKUP_BASE_ROT_X - state.pointer.y * tiltAmp
@@ -109,54 +109,70 @@ export default function CertificateFrameProp({
       const targetScale = !isPickedUp && isHovered ? 1.03 : 1.0
 
       const speed = isPickedUp ? 6.4 : 6.8
-      frameGroupRef.current.position.x = THREE.MathUtils.damp(
-        frameGroupRef.current.position.x,
-        targetX,
-        speed,
-        delta,
-      )
-      frameGroupRef.current.position.y = THREE.MathUtils.damp(
-        frameGroupRef.current.position.y,
-        targetY,
-        speed,
-        delta,
-      )
-      frameGroupRef.current.position.z = THREE.MathUtils.damp(
-        frameGroupRef.current.position.z,
-        targetZ,
-        speed,
-        delta,
-      )
+      const posDiff =
+        Math.abs(frameGroupRef.current.position.x - targetX) +
+        Math.abs(frameGroupRef.current.position.y - targetY) +
+        Math.abs(frameGroupRef.current.position.z - targetZ)
+      const rotDiff =
+        Math.abs(frameGroupRef.current.rotation.x - targetRotX) +
+        Math.abs(frameGroupRef.current.rotation.y - targetRotY) +
+        Math.abs(frameGroupRef.current.rotation.z - targetRotZ)
+      const scaleDiff = Math.abs(frameGroupRef.current.scale.x - targetScale)
 
-      frameGroupRef.current.rotation.x = THREE.MathUtils.damp(
-        frameGroupRef.current.rotation.x,
-        targetRotX,
-        speed,
-        delta,
-      )
-      frameGroupRef.current.rotation.y = THREE.MathUtils.damp(
-        frameGroupRef.current.rotation.y,
-        targetRotY,
-        speed,
-        delta,
-      )
-      frameGroupRef.current.rotation.z = THREE.MathUtils.damp(
-        frameGroupRef.current.rotation.z,
-        targetRotZ,
-        speed,
-        delta,
-      )
-
-      const nextScale = THREE.MathUtils.damp(
-        frameGroupRef.current.scale.x,
-        targetScale,
-        7.5,
-        delta,
-      )
-      frameGroupRef.current.scale.setScalar(nextScale)
+      if (posDiff > EPS || rotDiff > EPS || scaleDiff > EPS) {
+        frameGroupRef.current.position.x = THREE.MathUtils.damp(
+          frameGroupRef.current.position.x,
+          targetX,
+          speed,
+          delta,
+        )
+        frameGroupRef.current.position.y = THREE.MathUtils.damp(
+          frameGroupRef.current.position.y,
+          targetY,
+          speed,
+          delta,
+        )
+        frameGroupRef.current.position.z = THREE.MathUtils.damp(
+          frameGroupRef.current.position.z,
+          targetZ,
+          speed,
+          delta,
+        )
+        frameGroupRef.current.rotation.x = THREE.MathUtils.damp(
+          frameGroupRef.current.rotation.x,
+          targetRotX,
+          speed,
+          delta,
+        )
+        frameGroupRef.current.rotation.y = THREE.MathUtils.damp(
+          frameGroupRef.current.rotation.y,
+          targetRotY,
+          speed,
+          delta,
+        )
+        frameGroupRef.current.rotation.z = THREE.MathUtils.damp(
+          frameGroupRef.current.rotation.z,
+          targetRotZ,
+          speed,
+          delta,
+        )
+        const nextScale = THREE.MathUtils.damp(
+          frameGroupRef.current.scale.x,
+          targetScale,
+          7.5,
+          delta,
+        )
+        frameGroupRef.current.scale.setScalar(nextScale)
+        moving = true
+        frameMoved = true
+      } else if (posDiff > 0 || rotDiff > 0 || scaleDiff > 0) {
+        frameGroupRef.current.position.set(targetX, targetY, targetZ)
+        frameGroupRef.current.rotation.set(targetRotX, targetRotY, targetRotZ)
+        frameGroupRef.current.scale.setScalar(targetScale)
+        frameMoved = true
+      }
     }
 
-    // Even, glare-free readability boost ONLY while held up (stays physically lit on the wall)
     if (certMatRef.current) {
       const targetEmissive = isPickedUp
         ? isNightPhase
@@ -165,44 +181,68 @@ export default function CertificateFrameProp({
         : isNightPhase
           ? 0.04
           : 0
-      const next = THREE.MathUtils.damp(
-        certMatRef.current.emissiveIntensity,
-        targetEmissive,
-        6.5,
-        delta,
-      )
-      certMatRef.current.emissiveIntensity = next < 0.005 ? 0 : next
+      const diff = Math.abs(certMatRef.current.emissiveIntensity - targetEmissive)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          certMatRef.current.emissiveIntensity,
+          targetEmissive,
+          6.5,
+          delta,
+        )
+        certMatRef.current.emissiveIntensity = next < 0.005 ? 0 : next
+        moving = true
+      } else if (diff > 0) {
+        certMatRef.current.emissiveIntensity = targetEmissive
+      }
     }
 
-    // Subtle 3D background dimming scrim behind the held framed certificate
     if (scrimMatRef.current && scrimMeshRef.current) {
       const targetOpacity = isPickedUp ? 0.34 : 0
-      const nextOpacity = THREE.MathUtils.damp(
-        scrimMatRef.current.opacity,
-        targetOpacity,
-        6.2,
-        delta,
-      )
-      scrimMatRef.current.opacity = nextOpacity < 0.005 ? 0 : nextOpacity
-      scrimMeshRef.current.visible = scrimMatRef.current.opacity > 0.005
+      const diff = Math.abs(scrimMatRef.current.opacity - targetOpacity)
+      if (diff > 0.002) {
+        const nextOpacity = THREE.MathUtils.damp(
+          scrimMatRef.current.opacity,
+          targetOpacity,
+          6.2,
+          delta,
+        )
+        scrimMatRef.current.opacity = nextOpacity < 0.005 ? 0 : nextOpacity
+        scrimMeshRef.current.visible = scrimMatRef.current.opacity > 0.005
+        moving = true
+      } else if (diff > 0) {
+        scrimMatRef.current.opacity = targetOpacity
+        scrimMeshRef.current.visible = targetOpacity > 0.005
+      }
     }
 
-    // Soft frontal fill for the sculpted 3D frame moulding while held up
     if (readingLightRef.current) {
       const targetIntensity = isPickedUp ? (isNightPhase ? 1.1 : 0.65) : 0
-      const next = THREE.MathUtils.damp(
-        readingLightRef.current.intensity,
-        targetIntensity,
-        5.5,
-        delta,
-      )
-      readingLightRef.current.intensity = next < 0.005 ? 0 : next
+      const diff = Math.abs(readingLightRef.current.intensity - targetIntensity)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          readingLightRef.current.intensity,
+          targetIntensity,
+          5.5,
+          delta,
+        )
+        readingLightRef.current.intensity = next < 0.005 ? 0 : next
+        moving = true
+      } else if (diff > 0) {
+        readingLightRef.current.intensity = targetIntensity
+      }
+    }
+
+    if (frameMoved) {
+      state.gl.shadowMap.needsUpdate = true
+    }
+    if (moving) {
+      state.invalidate()
     }
   })
 
   return (
     <group>
-      {/* Static wall hitbox while resting on the wall (eliminates hover flicker) */}
+      {/* Static 12-triangle wall hitbox (zero GLB raycasting) */}
       {interactive && (
         <mesh
           position={[restPos[0], restPos[1], restPos[2] + FRAME_DEPTH * 0.5]}
@@ -232,6 +272,7 @@ export default function CertificateFrameProp({
         visible={false}
         position={[0, 1.24, 1.98]}
         rotation={[-0.2023, 0, 0]}
+        raycast={isPickedUp ? undefined : NO_RAYCAST}
         onClick={(event) => {
           if (!isPickedUp) return
           event.stopPropagation()
@@ -248,7 +289,6 @@ export default function CertificateFrameProp({
         />
       </mesh>
 
-      {/* Soft frontal reading light illuminating the frame moulding while held */}
       <pointLight
         ref={readingLightRef}
         position={[0, 1.58, 3.3]}
@@ -259,27 +299,7 @@ export default function CertificateFrameProp({
       />
 
       {/* Animated Framed Certificate Group */}
-      <group
-        ref={frameGroupRef}
-        position={restPos}
-        onPointerOver={(event) => {
-          if (!isPickedUp) return
-          event.stopPropagation()
-          onHoverChange?.(isZoomed ? 'zoom-out' : 'zoom-in')
-        }}
-        onPointerOut={(event) => {
-          if (!isPickedUp) return
-          event.stopPropagation()
-          onHoverChange?.(null)
-        }}
-        onClick={(event) => {
-          if (!isPickedUp) return
-          event.stopPropagation()
-          onToggleZoom?.()
-        }}
-      >
-        {/* picture_frame.glb rotated 180° around Y so its sculpted front moulding faces +Z
-            and its flat wall back sits flush at local z = 0 */}
+      <group ref={frameGroupRef} position={restPos}>
         <group
           position={[0, 0, FRAME_DEPTH * 0.5]}
           rotation={[0, Math.PI, 0]}
@@ -288,12 +308,7 @@ export default function CertificateFrameProp({
           <primitive object={frameModel} />
         </group>
 
-        {/* Crisp cream gallery mat backing filling the frame interior */}
-        <mesh
-          position={[0, 0, 0.018]}
-          raycast={isPickedUp ? undefined : NO_RAYCAST}
-          receiveShadow
-        >
+        <mesh position={[0, 0, 0.018]} raycast={NO_RAYCAST} receiveShadow>
           <planeGeometry args={[BACKING_W, BACKING_H]} />
           <meshStandardMaterial
             color="#f4f1ea"
@@ -303,11 +318,26 @@ export default function CertificateFrameProp({
           />
         </mesh>
 
-        {/* High-DPI Coursera Certificate PNG nestled cleanly inside the frame */}
+        {/* 2-triangle certificate plane (raycasts ONLY while picked up for zoom toggle) */}
         <mesh
           position={[0, 0, 0.0205]}
           raycast={isPickedUp ? undefined : NO_RAYCAST}
           receiveShadow
+          onPointerOver={(event) => {
+            if (!isPickedUp) return
+            event.stopPropagation()
+            onHoverChange?.(isZoomed ? 'zoom-out' : 'zoom-in')
+          }}
+          onPointerOut={(event) => {
+            if (!isPickedUp) return
+            event.stopPropagation()
+            onHoverChange?.(null)
+          }}
+          onClick={(event) => {
+            if (!isPickedUp) return
+            event.stopPropagation()
+            onToggleZoom?.()
+          }}
         >
           <planeGeometry args={[CERT_W, CERT_H]} />
           <meshStandardMaterial

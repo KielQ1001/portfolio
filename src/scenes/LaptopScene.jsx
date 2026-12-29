@@ -1,26 +1,40 @@
-import { useCallback } from 'react'
+import { Suspense, lazy, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import AppPlaceholder from '../apps/AppPlaceholder'
-import ChromeApp from '../apps/ChromeApp'
-import FileExplorerApp from '../apps/FileExplorerApp'
-import MediaPlayerApp from '../apps/MediaPlayerApp'
-import NotepadApp from '../apps/NotepadApp'
-import PdfViewerApp from '../apps/PdfViewerApp'
-import PowerShellApp from '../apps/PowerShellApp'
-import RecycleBinApp from '../apps/RecycleBinApp'
-import SettingsApp from '../apps/SettingsApp'
 import BootScreen from '../os/BootScreen'
 import DesktopShell from '../os/DesktopShell'
 
+// Code-split individual Windows 11 apps so each chunk (including Fuse.js & Settings thumbnails) loads on demand
+const FileExplorerApp = lazy(() => import('../apps/FileExplorerApp'))
+const ChromeApp = lazy(() => import('../apps/ChromeApp'))
+const NotepadApp = lazy(() => import('../apps/NotepadApp'))
+const PowerShellApp = lazy(() => import('../apps/PowerShellApp'))
+const MediaPlayerApp = lazy(() => import('../apps/MediaPlayerApp'))
+const SettingsApp = lazy(() => import('../apps/SettingsApp'))
+const PdfViewerApp = lazy(() => import('../apps/PdfViewerApp'))
+const RecycleBinApp = lazy(() => import('../apps/RecycleBinApp'))
+
+function AppLoadingFallback({ theme }) {
+  return (
+    <div
+      className={`flex h-full w-full items-center justify-center text-xs ${
+        theme === 'dark'
+          ? 'bg-[#191919] text-zinc-400'
+          : 'bg-white text-zinc-400'
+      }`}
+    >
+      Loading...
+    </div>
+  )
+}
+
 /**
  * Live 3D-Attached Windows 11 Laptop OS Overlay with MSI Boot Sequence & Power-Down:
+ * - Lazy-loaded as its own chunk (preloaded on laptop hover) so initial desk load stays lean.
  * - Pre-mounts DesktopShell underneath so saved localStorage wallpaper, desktop shortcuts,
  *   and Windows 11 Taskbar are already rendered when BootScreen crossfades out.
- * - Starts on solid #0a0b0d black matching the 3D powered-off obsidian screen glass
- *   for an invisible WebGL-to-DOM handoff.
- * - Blocks clicks on the desktop until laptopPhase === 'ready'.
- * - Fades cleanly to solid #0a0b0d black (~200ms) on exit before closing the lid.
+ * - Starts on solid #0a0b0d black matching the 3D powered-off obsidian screen glass.
  */
 export default function LaptopScene({
   laptopPhase,
@@ -29,9 +43,10 @@ export default function LaptopScene({
   screenOverlayRef,
 }) {
   const renderApp = useCallback((win, bounds, titleBar) => {
+    let content
     switch (win.appId) {
       case 'explorer':
-        return (
+        content = (
           <FileExplorerApp
             key={
               win.launchParams?.folderId
@@ -43,29 +58,50 @@ export default function LaptopScene({
             titleBar={titleBar}
           />
         )
+        break
       case 'chrome':
-        return <ChromeApp titleBar={titleBar} />
+        content = <ChromeApp titleBar={titleBar} />
+        break
       case 'notepad':
-        return (
+        content = (
           <NotepadApp
             incomingFile={win.launchParams || null}
             launchNonce={win.launchNonce || 0}
             titleBar={titleBar}
           />
         )
+        break
       case 'powershell':
-        return <PowerShellApp bounds={bounds} />
+        content = <PowerShellApp bounds={bounds} />
+        break
       case 'media':
-        return <MediaPlayerApp />
+        content = <MediaPlayerApp />
+        break
       case 'settings':
-        return <SettingsApp />
+        content = <SettingsApp />
+        break
       case 'pdf':
-        return <PdfViewerApp />
+        content = <PdfViewerApp />
+        break
       case 'recycle':
-        return <RecycleBinApp />
+        content = <RecycleBinApp />
+        break
       default:
-        return <AppPlaceholder appId={win.appId} appName={win.appName} />
+        content = <AppPlaceholder appId={win.appId} appName={win.appName} />
     }
+
+    const isDark =
+      win.appId === 'explorer' ||
+      win.appId === 'powershell' ||
+      win.appId === 'media' ||
+      win.appId === 'pdf' ||
+      win.appId === 'recycle'
+
+    return (
+      <Suspense fallback={<AppLoadingFallback theme={isDark ? 'dark' : 'light'} />}>
+        {content}
+      </Suspense>
+    )
   }, [])
 
   const isPoweringDown = laptopPhase === 'powering-down'

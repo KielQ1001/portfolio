@@ -63,7 +63,9 @@ const CYCLORAMA_FRAGMENT_SHADER = `
   }
 `
 
-export default function BondiCoastline({ lighting }) {
+const NO_RAYCAST = () => null
+
+export default function BondiCoastline({ lighting, isWebGLFrozen = false }) {
   const { map } = useProceduralMaps('bondi-panorama-hd', createBondiPanoramaMaps)
   const matRef = useRef(null)
 
@@ -79,22 +81,40 @@ export default function BondiCoastline({ lighting }) {
     [map],
   )
 
-  useFrame((_state, rawDelta) => {
+  useFrame((state, rawDelta) => {
+    if (isWebGLFrozen || !matRef.current) return
     const delta = Math.min(rawDelta, 0.05)
-    if (!matRef.current) return
 
     const u = matRef.current.uniforms
     const w = lighting.shaderWeights || { morning: 0, day: 1, golden: 0, night: 0 }
 
-    u.uMorning.value = THREE.MathUtils.damp(u.uMorning.value, w.morning, 4.5, delta)
-    u.uDay.value = THREE.MathUtils.damp(u.uDay.value, w.day, 4.5, delta)
-    u.uGolden.value = THREE.MathUtils.damp(u.uGolden.value, w.golden, 4.5, delta)
-    u.uNight.value = THREE.MathUtils.damp(u.uNight.value, w.night, 4.5, delta)
+    const keys = [
+      ['uMorning', w.morning],
+      ['uDay', w.day],
+      ['uGolden', w.golden],
+      ['uNight', w.night],
+    ]
+
+    let moving = false
+    for (let i = 0; i < keys.length; i += 1) {
+      const [key, target] = keys[i]
+      const diff = Math.abs(u[key].value - target)
+      if (diff > 0.0005) {
+        u[key].value = THREE.MathUtils.damp(u[key].value, target, 4.5, delta)
+        moving = true
+      } else if (diff > 0) {
+        u[key].value = target
+      }
+    }
+
+    if (moving) {
+      state.invalidate()
+    }
   })
 
   return (
     <group position={[0, 0.55, -1.0]}>
-      <mesh renderOrder={-1}>
+      <mesh renderOrder={-1} raycast={NO_RAYCAST}>
         <cylinderGeometry
           args={[
             CYC_RADIUS,

@@ -1,29 +1,33 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { assetUrl } from '../../utils/assetUrl'
+import { preloadMeshoptGLTF, useMeshoptGLTF } from './gltfLoader'
+
+const NO_RAYCAST = () => null
+const EPS = 0.0005
 
 const MODEL_PATHS = {
   deskLamp: assetUrl('models/desk_lamp.glb'),
-  fidgetSpinner: assetUrl('models/fidget_spinner__hand_spinner/scene.gltf'),
-  plant: assetUrl('models/potted_plant_04_1k/potted_plant_04_1k.gltf'),
+  fidgetSpinner: assetUrl('models/fidget_spinner__hand_spinner/scene.glb'),
+  plant: assetUrl('models/potted_plant_04_1k/potted_plant_04_1k.glb'),
   pen: assetUrl('models/the_pen.glb'),
-  clock: assetUrl('models/wall_clock_1k/wall_clock_1k.gltf'),
+  clock: assetUrl('models/wall_clock_1k/wall_clock_1k.glb'),
 }
 
-Object.values(MODEL_PATHS).forEach((path) => useGLTF.preload(path))
+Object.values(MODEL_PATHS).forEach((path) => preloadMeshoptGLTF(path))
 
 /**
- * Clones a loaded GLTF/GLB scene, computes its exact THREE.Box3, scales proportionally,
- * aligns it flush to the tabletop (min.y === 0) or wall (min.z === 0), and enables shadows.
+ * Clones a loaded Meshopt GLB scene, computes its exact THREE.Box3, scales proportionally,
+ * aligns it flush to the tabletop (min.y === 0) or wall (min.z === 0), enables shadows,
+ * and disables raycasting on EVERY high-poly child mesh to eliminate pointer INP lag.
  */
 function normalizeGltfScene(
   sourceScene,
   {
     targetHeight = null,
     targetWidth = null,
-    align = 'desk', // 'desk' (min.y = 0, center x/z) | 'wall' (min.z = 0, center x/y)
+    align = 'desk',
     envMapIntensity = 0.55,
   } = {},
 ) {
@@ -62,6 +66,7 @@ function normalizeGltfScene(
     if (!child.isMesh) return
     child.castShadow = true
     child.receiveShadow = true
+    child.raycast = NO_RAYCAST
     if (child.material) {
       const mats = Array.isArray(child.material)
         ? child.material.map((m) => m.clone())
@@ -86,8 +91,9 @@ export function DeskLampProp({
   position = [-1.84, 0, -0.44],
   rotation = [0, 0.55, 0],
   lighting,
+  isWebGLFrozen = false,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.deskLamp)
+  const { scene } = useMeshoptGLTF(MODEL_PATHS.deskLamp)
   const spotLightRef = useRef(null)
   const pointLightRef = useRef(null)
   const bulbMatRef = useRef(null)
@@ -96,7 +102,7 @@ export function DeskLampProp({
 
   const { model, bulbPos, shadeMat, bulbMat } = useMemo(() => {
     const normalized = normalizeGltfScene(scene, {
-      targetHeight: 0.744, // 20% larger than previous 0.62
+      targetHeight: 0.744,
       align: 'desk',
       envMapIntensity: 0.55,
     })
@@ -113,7 +119,6 @@ export function DeskLampProp({
       const meshName = (child.name || '').toLowerCase()
 
       if (matName.includes('ceramic') || meshName.includes('ceramic')) {
-        // Bulb mesh: don't block the spotlight inside the shade, and control emissive cleanly by time of day
         child.castShadow = false
         child.receiveShadow = false
         const box = new THREE.Box3().setFromObject(child)
@@ -125,7 +130,6 @@ export function DeskLampProp({
         m.roughness = 0.25
         foundBulbMat = m
       } else if (matName.includes('material_13') || meshName.includes('material #13')) {
-        // Inner reflector surface of the bell lampshade
         const m = child.material
         m.emissive = new THREE.Color('#ffbe73')
         m.emissiveIntensity = 0
@@ -150,53 +154,90 @@ export function DeskLampProp({
     }
   }, [bulbMat, shadeMat])
 
-  useFrame((_state, rawDelta) => {
+  useFrame((state, rawDelta) => {
+    if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
     const targetPoint = lighting.lanternPointIntensity
     const targetSpot = lighting.lanternSpotIntensity
     const targetBulbGlow = lighting.isLampOn ? 2.1 : 0
     const targetShadeGlow = lighting.isLampOn ? 0.35 : 0
 
+    let moving = false
+    let shadowChanged = false
+
     if (pointLightRef.current) {
-      const next = THREE.MathUtils.damp(
-        pointLightRef.current.intensity,
-        targetPoint,
-        7,
-        delta,
-      )
-      pointLightRef.current.intensity = targetPoint === 0 && next < 0.01 ? 0 : next
+      const diff = Math.abs(pointLightRef.current.intensity - targetPoint)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          pointLightRef.current.intensity,
+          targetPoint,
+          7,
+          delta,
+        )
+        pointLightRef.current.intensity = targetPoint === 0 && next < 0.01 ? 0 : next
+        moving = true
+      } else if (diff > 0) {
+        pointLightRef.current.intensity = targetPoint
+      }
     }
 
     if (spotLightRef.current) {
-      const next = THREE.MathUtils.damp(
-        spotLightRef.current.intensity,
-        targetSpot,
-        7,
-        delta,
-      )
-      spotLightRef.current.intensity = targetSpot === 0 && next < 0.01 ? 0 : next
+      const diff = Math.abs(spotLightRef.current.intensity - targetSpot)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          spotLightRef.current.intensity,
+          targetSpot,
+          7,
+          delta,
+        )
+        spotLightRef.current.intensity = targetSpot === 0 && next < 0.01 ? 0 : next
+        moving = true
+        shadowChanged = true
+      } else if (diff > 0) {
+        spotLightRef.current.intensity = targetSpot
+        shadowChanged = true
+      }
     }
 
     if (bulbMatRef.current) {
-      const next = THREE.MathUtils.damp(
-        bulbMatRef.current.emissiveIntensity,
-        targetBulbGlow,
-        7,
-        delta,
-      )
-      bulbMatRef.current.emissiveIntensity =
-        targetBulbGlow === 0 && next < 0.01 ? 0 : next
+      const diff = Math.abs(bulbMatRef.current.emissiveIntensity - targetBulbGlow)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          bulbMatRef.current.emissiveIntensity,
+          targetBulbGlow,
+          7,
+          delta,
+        )
+        bulbMatRef.current.emissiveIntensity =
+          targetBulbGlow === 0 && next < 0.01 ? 0 : next
+        moving = true
+      } else if (diff > 0) {
+        bulbMatRef.current.emissiveIntensity = targetBulbGlow
+      }
     }
 
     if (shadeInnerMatRef.current) {
-      const next = THREE.MathUtils.damp(
-        shadeInnerMatRef.current.emissiveIntensity,
-        targetShadeGlow,
-        7,
-        delta,
-      )
-      shadeInnerMatRef.current.emissiveIntensity =
-        targetShadeGlow === 0 && next < 0.01 ? 0 : next
+      const diff = Math.abs(shadeInnerMatRef.current.emissiveIntensity - targetShadeGlow)
+      if (diff > 0.002) {
+        const next = THREE.MathUtils.damp(
+          shadeInnerMatRef.current.emissiveIntensity,
+          targetShadeGlow,
+          7,
+          delta,
+        )
+        shadeInnerMatRef.current.emissiveIntensity =
+          targetShadeGlow === 0 && next < 0.01 ? 0 : next
+        moving = true
+      } else if (diff > 0) {
+        shadeInnerMatRef.current.emissiveIntensity = targetShadeGlow
+      }
+    }
+
+    if (shadowChanged) {
+      state.gl.shadowMap.needsUpdate = true
+    }
+    if (moving) {
+      state.invalidate()
     }
   })
 
@@ -204,7 +245,6 @@ export function DeskLampProp({
     <group position={position} rotation={rotation}>
       <primitive object={model} />
 
-      {/* Warm local bounce positioned directly underneath the bulb opening (never on the elbow joint) */}
       <pointLight
         ref={pointLightRef}
         position={[bulbPos[0], bulbPos[1] - 0.055, bulbPos[2]]}
@@ -214,7 +254,6 @@ export function DeskLampProp({
         decay={2}
       />
 
-      {/* Downward directional spotlight originating directly from the bulb inside the lampshade */}
       <primitive
         object={spotTarget}
         position={[bulbPos[0] + 0.06, 0, bulbPos[2] + 0.55]}
@@ -239,25 +278,24 @@ export function DeskLampProp({
 }
 
 /**
- * 2. Fidget Spinner (/models/fidget_spinner__hand_spinner/scene.gltf — Left Desk beside Resume)
- * Centered strictly on its true bearing hub (Object_106) so it spins with zero wobble:
- * top/bottom finger caps stay stationary while the 3-lobed body & outer bearings coast smoothly.
- * Repeated clicks stack velocity up to high RPM!
+ * 2. Fidget Spinner (/models/fidget_spinner__hand_spinner/scene.glb)
+ * Centered strictly on its true bearing hub (Object_106) with zero high-poly raycasting.
  */
 export function FidgetSpinnerProp({
   position = [-1.28, 0, -0.38],
   rotation = [0, 0.42, 0],
   isHovered = false,
+  isWebGLFrozen = false,
   onHoverChange,
   interactive = true,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.fidgetSpinner)
+  const { scene } = useMeshoptGLTF(MODEL_PATHS.fidgetSpinner)
+  const { invalidate } = useThree()
   const rotorRef = useRef(null)
   const hoverGroupRef = useRef(null)
   const spinVelocityRef = useRef(0)
 
   const { capsModel, rotorModel, hitboxSize, hitboxCenter } = useMemo(() => {
-    // Build two synchronized normalized clones: stationary center finger caps vs spinning rotor
     const buildClone = () => {
       const c = scene.clone(true)
       c.updateMatrixWorld(true)
@@ -270,16 +308,15 @@ export function FidgetSpinnerProp({
     totalBox.getSize(totalSize)
     const scale = 0.24 / Math.max(totalSize.x, 0.0001)
 
-    // Find true bearing hub center from Object_106 (center ball bearing) so spin has ZERO wobble
     const hubCenter = new THREE.Vector3()
-    const hubNode = full.getObjectByName('Object_106') || full.getObjectByName('Object_22')
+    const hubNode =
+      full.getObjectByName('Object_106') || full.getObjectByName('Object_22')
     if (hubNode) {
       new THREE.Box3().setFromObject(hubNode).getCenter(hubCenter)
     } else {
       totalBox.getCenter(hubCenter)
     }
 
-    const noopRaycast = () => null
     const alignAndStyle = (root, keepCapsOnly) => {
       root.scale.setScalar(scale)
       root.position.set(
@@ -303,7 +340,7 @@ export function FidgetSpinnerProp({
         child.visible = keepCapsOnly ? isCap : !isCap
         child.castShadow = child.visible
         child.receiveShadow = child.visible
-        child.raycast = noopRaycast
+        child.raycast = NO_RAYCAST
         if (child.material) {
           const mats = Array.isArray(child.material)
             ? child.material.map((m) => m.clone())
@@ -333,12 +370,13 @@ export function FidgetSpinnerProp({
     }
   }, [scene])
 
-  useFrame((_state, rawDelta) => {
+  useFrame((state, rawDelta) => {
+    if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
+    let moving = false
 
-    if (rotorRef.current && spinVelocityRef.current > 0.02) {
+    if (rotorRef.current && spinVelocityRef.current > 0.03) {
       rotorRef.current.rotation.y += spinVelocityRef.current * delta
-      // Low-friction ceramic bearing coasting (~5-6s smooth spin-down)
       spinVelocityRef.current = THREE.MathUtils.damp(
         spinVelocityRef.current,
         0,
@@ -347,18 +385,30 @@ export function FidgetSpinnerProp({
       )
       if (spinVelocityRef.current < 0.03) {
         spinVelocityRef.current = 0
+      } else {
+        moving = true
       }
     }
 
     if (hoverGroupRef.current) {
       const targetScale = isHovered ? 1.045 : 1.0
-      const next = THREE.MathUtils.damp(
-        hoverGroupRef.current.scale.x,
-        targetScale,
-        8,
-        delta,
-      )
-      hoverGroupRef.current.scale.setScalar(next)
+      const diff = Math.abs(hoverGroupRef.current.scale.x - targetScale)
+      if (diff > EPS) {
+        const next = THREE.MathUtils.damp(
+          hoverGroupRef.current.scale.x,
+          targetScale,
+          8,
+          delta,
+        )
+        hoverGroupRef.current.scale.setScalar(next)
+        moving = true
+      } else if (diff > 0) {
+        hoverGroupRef.current.scale.setScalar(targetScale)
+      }
+    }
+
+    if (moving) {
+      state.invalidate()
     }
   })
 
@@ -378,6 +428,7 @@ export function FidgetSpinnerProp({
           onClick={(event) => {
             event.stopPropagation()
             spinVelocityRef.current = Math.min(68, spinVelocityRef.current + 28)
+            invalidate()
           }}
         >
           <boxGeometry args={hitboxSize} />
@@ -395,13 +446,13 @@ export function FidgetSpinnerProp({
 }
 
 /**
- * 3. Potted Plant (Right Side of Laptop alongside Porcelain Mug)
+ * 3. Potted Plant (Decorative — zero raycasting)
  */
 export function PottedPlantProp({
   position = [1.92, 0, -0.34],
   rotation = [0, -0.45, 0],
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.plant)
+  const { scene } = useMeshoptGLTF(MODEL_PATHS.plant)
   const model = useMemo(
     () =>
       normalizeGltfScene(scene, {
@@ -421,18 +472,18 @@ export function PottedPlantProp({
 
 /**
  * 4. Interactive Executive Pen (/models/the_pen.glb — Right Front Desk, opens Contact Card)
- * Uses a single static, generously padded Box3 hitbox with raycasting disabled on all child meshes
- * so hovering anywhere over the pen maintains a rock-solid EMAIL ME state with zero flicker.
+ * Uses one 12-triangle static invisible Box3 hitbox; all GLB meshes have raycast disabled.
  */
 export function PenProp({
   position = [1.5, 0, 0.28],
   rotation = [0, -0.44, 0],
   isHovered = false,
+  isWebGLFrozen = false,
   onHoverChange,
   onSelect,
   interactive = true,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.pen)
+  const { scene } = useMeshoptGLTF(MODEL_PATHS.pen)
   const { camera, size } = useThree()
   const liftGroupRef = useRef(null)
   const anchorVec = useMemo(() => new THREE.Vector3(), [])
@@ -444,45 +495,52 @@ export function PenProp({
       envMapIntensity: 0.72,
     })
 
-    const noopRaycast = () => null
-    normalized.traverse((child) => {
-      if (child.isMesh) {
-        child.raycast = noopRaycast
-      }
-    })
-
     normalized.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(normalized)
-    const size = new THREE.Vector3()
+    const boxSize = new THREE.Vector3()
     const center = new THREE.Vector3()
-    box.getSize(size)
+    box.getSize(boxSize)
     box.getCenter(center)
 
-    // Generous padded hover envelope around the slim pen so hover never flickers
     return {
       model: normalized,
       hitboxSize: [
-        Math.max(0.42, size.x * 1.2),
-        Math.max(0.11, size.y * 2.5),
-        Math.max(0.14, size.z * 2.5),
+        Math.max(0.42, boxSize.x * 1.2),
+        Math.max(0.11, boxSize.y * 2.5),
+        Math.max(0.14, boxSize.z * 2.5),
       ],
       hitboxCenter: [center.x, Math.max(0.05, center.y), center.z],
     }
   }, [scene])
 
-  useFrame((_state, rawDelta) => {
+  useFrame((state, rawDelta) => {
+    if (isWebGLFrozen || !liftGroupRef.current) return
     const delta = Math.min(rawDelta, 0.05)
-    if (!liftGroupRef.current) return
     const targetY = isHovered ? 0.022 : 0
     const targetScale = isHovered ? 1.04 : 1.0
-    liftGroupRef.current.position.y = THREE.MathUtils.damp(
-      liftGroupRef.current.position.y,
-      targetY,
-      7.5,
-      delta,
-    )
-    const s = THREE.MathUtils.damp(liftGroupRef.current.scale.x, targetScale, 7.5, delta)
-    liftGroupRef.current.scale.setScalar(s)
+
+    const yDiff = Math.abs(liftGroupRef.current.position.y - targetY)
+    const sDiff = Math.abs(liftGroupRef.current.scale.x - targetScale)
+
+    if (yDiff > EPS || sDiff > EPS) {
+      liftGroupRef.current.position.y = THREE.MathUtils.damp(
+        liftGroupRef.current.position.y,
+        targetY,
+        7.5,
+        delta,
+      )
+      const s = THREE.MathUtils.damp(
+        liftGroupRef.current.scale.x,
+        targetScale,
+        7.5,
+        delta,
+      )
+      liftGroupRef.current.scale.setScalar(s)
+      state.invalidate()
+    } else if (yDiff > 0 || sDiff > 0) {
+      liftGroupRef.current.position.y = targetY
+      liftGroupRef.current.scale.setScalar(targetScale)
+    }
   })
 
   return (
@@ -519,18 +577,20 @@ export function PenProp({
 }
 
 /**
- * 5. Interactive Wall Clock (Mounted flush on white plank wall to the right of the window)
- * Clicking cycles time-of-day lighting modes; hands smoothly reflect active Sydney / preview hour.
+ * 5. Interactive Wall Clock (/models/wall_clock_1k/wall_clock_1k.glb)
+ * Uses a single 12-triangle invisible BoxGeometry hitbox (all clock GLB meshes have raycast disabled)
+ * and settles cleanly to 0 FPS idle once hour/minute hands reach effectiveHour.
  */
 export function WallClockProp({
   position = [1.94, 1.48, -1.02],
   effectiveHour = 12,
   isHovered = false,
+  isWebGLFrozen = false,
   onHoverChange,
   onCycleLighting,
   interactive = true,
 }) {
-  const { scene } = useGLTF(MODEL_PATHS.clock)
+  const { scene } = useMeshoptGLTF(MODEL_PATHS.clock)
   const groupRef = useRef(null)
   const handsRef = useRef({ hour: null, minute: null, second: null })
 
@@ -554,61 +614,92 @@ export function WallClockProp({
       else if (n.includes('minute_hand')) minute = child
       else if (n.includes('second_hand')) second = child
     })
+    if (second) {
+      second.rotation.z = 0
+    }
     handsRef.current = { hour, minute, second }
   }, [model])
 
   useFrame((state, rawDelta) => {
+    if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
+    let moving = false
+
     if (groupRef.current) {
       const targetScale = isHovered ? 1.04 : 1.0
-      const next = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, delta)
-      groupRef.current.scale.setScalar(next)
+      const diff = Math.abs(groupRef.current.scale.x - targetScale)
+      if (diff > EPS) {
+        const next = THREE.MathUtils.damp(
+          groupRef.current.scale.x,
+          targetScale,
+          8,
+          delta,
+        )
+        groupRef.current.scale.setScalar(next)
+        moving = true
+      } else if (diff > 0) {
+        groupRef.current.scale.setScalar(targetScale)
+      }
     }
 
     const hours12 = effectiveHour % 12
     const minutes = (effectiveHour - Math.floor(effectiveHour)) * 60
-    const seconds = state.clock.elapsedTime % 60
-    const { hour, minute, second } = handsRef.current
+    const { hour, minute } = handsRef.current
 
     if (hour) {
       const targetAngle = -(hours12 / 12) * Math.PI * 2
-      hour.rotation.z = THREE.MathUtils.damp(hour.rotation.z, targetAngle, 6, delta)
+      const diff = Math.abs(hour.rotation.z - targetAngle)
+      if (diff > EPS) {
+        hour.rotation.z = THREE.MathUtils.damp(hour.rotation.z, targetAngle, 6, delta)
+        moving = true
+      } else if (diff > 0) {
+        hour.rotation.z = targetAngle
+      }
     }
+
     if (minute) {
       const targetAngle = -(minutes / 60) * Math.PI * 2
-      minute.rotation.z = THREE.MathUtils.damp(
-        minute.rotation.z,
-        targetAngle,
-        6,
-        delta,
-      )
+      const diff = Math.abs(minute.rotation.z - targetAngle)
+      if (diff > EPS) {
+        minute.rotation.z = THREE.MathUtils.damp(minute.rotation.z, targetAngle, 6, delta)
+        moving = true
+      } else if (diff > 0) {
+        minute.rotation.z = targetAngle
+      }
     }
-    if (second) {
-      second.rotation.z = -(seconds / 60) * Math.PI * 2
+
+    if (moving) {
+      state.invalidate()
     }
   })
 
   return (
-    <group
-      ref={groupRef}
-      position={position}
-      onPointerOver={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.('clock')
-      }}
-      onPointerOut={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onHoverChange?.(null)
-      }}
-      onClick={(event) => {
-        if (!interactive) return
-        event.stopPropagation()
-        onCycleLighting?.()
-      }}
-    >
-      <primitive object={model} />
+    <group position={position}>
+      {/* Lightweight 12-triangle static hitbox owning all pointer events */}
+      {interactive && (
+        <mesh
+          position={[0, 0, 0.06]}
+          onPointerOver={(event) => {
+            event.stopPropagation()
+            onHoverChange?.('clock')
+          }}
+          onPointerOut={(event) => {
+            event.stopPropagation()
+            onHoverChange?.(null)
+          }}
+          onClick={(event) => {
+            event.stopPropagation()
+            onCycleLighting?.()
+          }}
+        >
+          <boxGeometry args={[0.54, 0.54, 0.14]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+
+      <group ref={groupRef}>
+        <primitive object={model} />
+      </group>
     </group>
   )
 }

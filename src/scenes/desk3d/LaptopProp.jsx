@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { assetUrl } from '../../utils/assetUrl'
+import { preloadMeshoptGLTF, useMeshoptGLTF } from './gltfLoader'
 
 const LAPTOP_MODEL_PATH = assetUrl('models/laptop.glb')
-useGLTF.preload(LAPTOP_MODEL_PATH)
+preloadMeshoptGLTF(LAPTOP_MODEL_PATH)
 
-// Scale laptop.glb (native base width 30.4) to match the exact 1.28 desk width of the previous laptop
 const TARGET_WIDTH = 1.28
 const NO_RAYCAST = () => null
+const EPS = 0.0005
 
-// Exact inner recessed display opening of laptop.glb (native vertices: x [-14.7, 14.7], y [2.1855, 19.1855], z -10.6808)
 const NATIVE_SCREEN_X_MIN = -14.7
 const NATIVE_SCREEN_X_MAX = 14.7
 const NATIVE_SCREEN_Y_MIN = 2.1855
@@ -26,7 +25,7 @@ const LID_HOVER_ROT = Math.PI / 2 - THREE.MathUtils.degToRad(32)
 const LID_OPEN_ROT = Math.PI / 2 - THREE.MathUtils.degToRad(104)
 
 // Speed constants for lid open/close damping (higher = faster, lower = slower/smoother)
-const LID_OPEN_CLOSE_SPEED = 3.6
+const LID_OPEN_CLOSE_SPEED = 4.6
 
 // Must match CameraRig's `laptop` target position so settlement detection is exact
 const LAPTOP_CAM_TARGET_POS = new THREE.Vector3(0, 0.7667, 0.9038)
@@ -37,20 +36,20 @@ export default function LaptopProp({
   isHovered = false,
   isOpen = false,
   laptopPhase = 'closed',
+  isWebGLFrozen = false,
   onLaptopSettled,
   onUpdateScreenRect,
   onHoverChange,
   onSelect,
   interactive = true,
 }) {
-  const { scene } = useGLTF(LAPTOP_MODEL_PATH)
+  const { scene } = useMeshoptGLTF(LAPTOP_MODEL_PATH)
   const lidRef = useRef(null)
   const screenMeshRef = useRef(null)
   const frameMatRef = useRef(null)
   const settledFiredRef = useRef(false)
+  const lastSizeRef = useRef({ w: 0, h: 0 })
 
-  // Extract base (Frame) and hinged lid (Screen) from laptop.glb, bake transforms cleanly into
-  // normalized desk coordinates, and derive the exact bezel glass dimensions & hinge pivot.
   const prepared = useMemo(() => {
     const clone = scene.clone(true)
     clone.updateMatrixWorld(true)
@@ -76,7 +75,6 @@ export default function LaptopProp({
       return null
     }
 
-    // Bake exact GLB world transforms into fresh cloned geometries (both have det > 0)
     const baseGeo = frameMesh.geometry.clone()
     baseGeo.applyMatrix4(frameMesh.matrixWorld)
     baseGeo.computeBoundingBox()
@@ -93,7 +91,6 @@ export default function LaptopProp({
 
     const scale = TARGET_WIDTH / Math.max(baseSize.x, 0.0001)
 
-    // Normalize base: center X/Z at 0, ground min.y at 0, scale to TARGET_WIDTH (1.28)
     const baseNormMatrix = new THREE.Matrix4()
       .makeScale(scale, scale, scale)
       .multiply(
@@ -107,7 +104,6 @@ export default function LaptopProp({
     baseGeo.computeBoundingBox()
     baseGeo.computeBoundingSphere()
 
-    // Exact hinge pivot from laptop.glb's Screen node origin (fallback: [0, 0.65, -10.30])
     const nativePivot = new THREE.Vector3(0, 0.65, -10.3)
     if (screenNode) {
       screenNode.getWorldPosition(nativePivot)
@@ -119,7 +115,6 @@ export default function LaptopProp({
       (nativePivot.z - baseCenter.z) * scale,
     ]
 
-    // Place lid geometry strictly in lid-pivot local space so rotation.x pivots cleanly on the hinge
     const lidPivotMatrix = new THREE.Matrix4()
       .makeScale(scale, scale, scale)
       .multiply(
@@ -133,7 +128,6 @@ export default function LaptopProp({
     lidGeo.computeBoundingBox()
     lidGeo.computeBoundingSphere()
 
-    // Inner recessed glass screen dimensions & position strictly inside laptop.glb's screen bezel
     const screenW = (NATIVE_SCREEN_X_MAX - NATIVE_SCREEN_X_MIN) * scale
     const screenH = (NATIVE_SCREEN_Y_MAX - NATIVE_SCREEN_Y_MIN) * scale
     const screenCenterX =
@@ -144,8 +138,6 @@ export default function LaptopProp({
       ((NATIVE_SCREEN_Z_RECESS + NATIVE_SCREEN_Z_BEZEL) * 0.5 - nativePivot.z) *
       scale
 
-    // Clone and refine materials: brushed aluminum finish, keyboard backlight controlled dynamically,
-    // and baked white screen emissive disabled so our powered-off obsidian glass takes over.
     const baseMaterial = Array.isArray(frameMesh.material)
       ? frameMesh.material[0].clone()
       : frameMesh.material.clone()
@@ -204,9 +196,19 @@ export default function LaptopProp({
 
   useFrame((state, rawDelta) => {
     if (!prepared) return
+
+    const sizeChanged =
+      lastSizeRef.current.w !== state.size.width ||
+      lastSizeRef.current.h !== state.size.height
+
+    // Once Windows 11 is active (boot finished), skip all WebGL work unless the viewport resized
+    if (isWebGLFrozen && !sizeChanged) {
+      return
+    }
+    lastSizeRef.current = { w: state.size.width, h: state.size.height }
+
     const delta = Math.min(rawDelta, 0.05)
 
-    // Reset settlement trigger whenever the laptop closes again
     if (!isOpen) {
       settledFiredRef.current = false
     }
@@ -217,31 +219,46 @@ export default function LaptopProp({
         ? LID_HOVER_ROT
         : LID_CLOSED_ROT
 
+    let moving = false
+
     if (lidRef.current) {
-      lidRef.current.rotation.x = THREE.MathUtils.damp(
-        lidRef.current.rotation.x,
-        targetLidRot,
-        LID_OPEN_CLOSE_SPEED,
-        delta,
-      )
+      const diff = Math.abs(lidRef.current.rotation.x - targetLidRot)
+      if (diff > EPS) {
+        lidRef.current.rotation.x = THREE.MathUtils.damp(
+          lidRef.current.rotation.x,
+          targetLidRot,
+          LID_OPEN_CLOSE_SPEED,
+          delta,
+        )
+        state.gl.shadowMap.needsUpdate = true
+        moving = true
+      } else if (diff > 0) {
+        lidRef.current.rotation.x = targetLidRot
+        state.gl.shadowMap.needsUpdate = true
+      }
     }
 
-    // Subtle keyboard backlight: off while closed, soft glow once open and powered on
     if (frameMatRef.current) {
       const targetBacklight =
         laptopPhase === 'booting' || laptopPhase === 'ready' ? 0.45 : 0
-      frameMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
-        frameMatRef.current.emissiveIntensity,
-        targetBacklight,
-        6,
-        delta,
-      )
+      const diff = Math.abs(frameMatRef.current.emissiveIntensity - targetBacklight)
+      if (diff > 0.002) {
+        frameMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
+          frameMatRef.current.emissiveIntensity,
+          targetBacklight,
+          6,
+          delta,
+        )
+        moving = true
+      } else if (diff > 0) {
+        frameMatRef.current.emissiveIntensity = targetBacklight
+      }
     }
 
-    // Project physical 3D screen bezel corners to 2D viewport pixels for pixel-locked OS mounting
     if (onUpdateScreenRect && screenMeshRef.current && lidRef.current) {
       if (!isOpen) {
         onUpdateScreenRect(null)
+        if (moving) state.invalidate()
         return
       }
 
@@ -269,14 +286,17 @@ export default function LaptopProp({
       const rectW = Math.max(0, maxX - minX)
       const rectH = Math.max(0, maxY - minY)
 
-      // Keep the screen completely powered off until BOTH the lid AND camera finish settling
       const lidDiff = Math.abs(lidRef.current.rotation.x - LID_OPEN_ROT)
       const camDiff = state.camera.position.distanceTo(LAPTOP_CAM_TARGET_POS)
-      const settled = lidDiff < 0.32 && camDiff < 0.48 && rectW > 280 && rectH > 180
+      const settled = lidDiff < 0.04 && camDiff < 0.06 && rectW > 280 && rectH > 180
 
       if (settled && laptopPhase === 'opening' && !settledFiredRef.current) {
         settledFiredRef.current = true
         onLaptopSettled?.()
+      }
+
+      if (laptopPhase === 'opening' && !settled) {
+        moving = true
       }
 
       const showOverlay = laptopPhase !== 'opening' && laptopPhase !== 'closed'
@@ -291,13 +311,17 @@ export default function LaptopProp({
         interactive: allowPointer,
       })
     }
+
+    if (moving && !isWebGLFrozen) {
+      state.invalidate()
+    }
   })
 
   if (!prepared) return null
 
   return (
     <group position={position} rotation={rotation}>
-      {/* Single static, invisible bounding-box hitbox owning all pointer events */}
+      {/* Single static 12-triangle invisible hitbox owning all pointer events */}
       {interactive && (
         <mesh
           position={[0, 0.22, 0]}
@@ -319,7 +343,7 @@ export default function LaptopProp({
         </mesh>
       )}
 
-      {/* Grounded laptop.glb base + keyboard chassis */}
+      {/* Grounded laptop.glb base + keyboard chassis (zero raycasting) */}
       <mesh
         geometry={prepared.baseGeo}
         material={prepared.baseMaterial}
@@ -328,13 +352,12 @@ export default function LaptopProp({
         receiveShadow
       />
 
-      {/* Hinged Display Lid — closed by default, opens ~32° on hover, ~104° on click */}
+      {/* Hinged Display Lid */}
       <group
         ref={lidRef}
         position={prepared.pivotLocal}
         rotation={[LID_CLOSED_ROT, 0, 0]}
       >
-        {/* Outer aluminum shell & recessed black bezel from laptop.glb */}
         <mesh
           geometry={prepared.lidGeo}
           material={prepared.lidMaterial}
@@ -343,8 +366,7 @@ export default function LaptopProp({
           receiveShadow
         />
 
-        {/* Powered-Off Obsidian Black Reflective Glass Screen nestled inside laptop.glb's bezel
-            (#0a0b0d, roughness 0.14, metalness 0.08, envMapIntensity 0.45) */}
+        {/* Powered-Off Obsidian Black Reflective Glass Screen */}
         <mesh
           ref={screenMeshRef}
           position={prepared.screenPos}

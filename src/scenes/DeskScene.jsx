@@ -17,6 +17,7 @@ const DOLLY_DURATION_MS = 420
 
 export default function DeskScene({
   onSelectScene,
+  onPreloadLaptop,
   activeScene,
   laptopPhase,
   lighting,
@@ -68,9 +69,12 @@ export default function DeskScene({
   const handleHoverChange = useCallback(
     (nextTarget) => {
       if (!isInteractive && !isInspectingPrint) return
+      if (nextTarget === 'laptop') {
+        onPreloadLaptop?.()
+      }
       setHoveredTarget(nextTarget)
     },
-    [isInteractive, isInspectingPrint],
+    [isInteractive, isInspectingPrint, onPreloadLaptop],
   )
 
   const handleSelectProp = useCallback(
@@ -118,7 +122,7 @@ export default function DeskScene({
     isInteractive && hoveredTarget ? HOVER_LABELS[hoveredTarget] : null
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#2b2826] select-none">
+    <div className="fixed inset-0 overflow-hidden bg-[#231f1d] select-none">
       <DeskCanvas
         cameraGoal={cameraGoal}
         hoveredTarget={isInteractive ? hoveredTarget : null}

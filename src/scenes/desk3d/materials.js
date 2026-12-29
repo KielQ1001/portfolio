@@ -7,6 +7,18 @@ import { assetUrl } from '../../utils/assetUrl'
 // are memoized, StrictMode-safe, and properly disposed on unmount.
 const registry = new Map()
 const sharedLoader = new THREE.TextureLoader()
+const textureLoadListeners = new Set()
+
+function notifyTextureLoaded() {
+  textureLoadListeners.forEach((fn) => fn())
+}
+
+export function subscribeTextureLoad(listener) {
+  textureLoadListeners.add(listener)
+  return () => {
+    textureLoadListeners.delete(listener)
+  }
+}
 
 function acquireEntry(key, factory) {
   let entry = registry.get(key)
@@ -61,7 +73,9 @@ function loadImageTexture(
   url,
   { srgb = false, repeatX = 1, repeatY = 1, anisotropy = 8 } = {},
 ) {
-  const tex = sharedLoader.load(assetUrl(url))
+  const tex = sharedLoader.load(assetUrl(url), () => {
+    notifyTextureLoaded()
+  })
   // Strict color-space rule: SRGBColorSpace on color/diffuse maps ONLY; linear on normal/roughness/metalness/ao
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   tex.wrapS = THREE.RepeatWrapping
@@ -81,7 +95,7 @@ export function createWhitePlanksWallMaps() {
   // Repeat stays 1x1 because wall geometries compute exact world-space planar UVs
   return {
     map: loadImageTexture(
-      assetUrl('textures/white_planks_clean_1k/white_planks_clean_diff_1k.jpg'),
+      assetUrl('textures/white_planks_clean_1k/white_planks_clean_diff_1k.webp'),
       { srgb: true, repeatX: 1, repeatY: 1 },
     ),
   }
@@ -90,7 +104,7 @@ export function createWhitePlanksWallMaps() {
 export function createCherryWoodDeskMaps() {
   return {
     map: loadImageTexture(
-      assetUrl('textures/lacquered_cherry_wood_1k/lacquered_cherry_wood_diff_1k.jpg'),
+      assetUrl('textures/lacquered_cherry_wood_1k/lacquered_cherry_wood_diff_1k.webp'),
       { srgb: true, repeatX: 2.0, repeatY: 1.0 },
     ),
   }
@@ -99,7 +113,7 @@ export function createCherryWoodDeskMaps() {
 export function createDenimMatMaps() {
   return {
     map: loadImageTexture(
-      assetUrl('textures/denim_fabric_05_1k/denim_fabric_05_diff_1k.jpg'),
+      assetUrl('textures/denim_fabric_05_1k/denim_fabric_05_diff_1k.webp'),
       { srgb: true, repeatX: 2.6, repeatY: 1.5 },
     ),
   }
@@ -108,7 +122,7 @@ export function createDenimMatMaps() {
 export function createLaptopMetalMaps() {
   return {
     map: loadImageTexture(
-      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Color.png'),
+      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Color.webp'),
       {
         srgb: true,
         repeatX: 1.5,
@@ -116,15 +130,15 @@ export function createLaptopMetalMaps() {
       },
     ),
     normalMap: loadImageTexture(
-      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_NormalGL.png'),
+      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_NormalGL.webp'),
       { srgb: false, repeatX: 1.5, repeatY: 1.5 },
     ),
     roughnessMap: loadImageTexture(
-      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Roughness.png'),
+      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Roughness.webp'),
       { srgb: false, repeatX: 1.5, repeatY: 1.5 },
     ),
     metalnessMap: loadImageTexture(
-      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Metalness.png'),
+      assetUrl('textures/Metal009_1K-PNG/Metal009_1K-PNG_Metalness.webp'),
       { srgb: false, repeatX: 1.5, repeatY: 1.5 },
     ),
   }
@@ -133,15 +147,15 @@ export function createLaptopMetalMaps() {
 export function createPorcelainMugMaps() {
   return {
     map: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Color.png'),
+      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Color.webp'),
       { srgb: true, repeatX: 1.2, repeatY: 1.2 },
     ),
     normalMap: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_NormalGL.png'),
+      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_NormalGL.webp'),
       { srgb: false, repeatX: 1.2, repeatY: 1.2 },
     ),
     roughnessMap: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Roughness.png'),
+      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Roughness.webp'),
       { srgb: false, repeatX: 1.2, repeatY: 1.2 },
     ),
   }
@@ -150,11 +164,11 @@ export function createPorcelainMugMaps() {
 export function createSmokeVeneerWindowMaps() {
   return {
     map: loadImageTexture(
-      assetUrl('textures/smoke_speckled_veneer_1k/smoke_speckled_veneer_diff_1k.jpg'),
+      assetUrl('textures/smoke_speckled_veneer_1k/smoke_speckled_veneer_diff_1k.webp'),
       { srgb: true, repeatX: 1.5, repeatY: 1.5 },
     ),
     aoMap: loadImageTexture(
-      assetUrl('textures/smoke_speckled_veneer_1k/smoke_speckled_veneer_ao_1k.jpg'),
+      assetUrl('textures/smoke_speckled_veneer_1k/smoke_speckled_veneer_ao_1k.webp'),
       { srgb: false, repeatX: 1.5, repeatY: 1.5 },
     ),
   }
@@ -467,7 +481,9 @@ export function createResumePaperMaps() {
  * Loaded in SRGBColorSpace with ClampToEdgeWrapping and crisp anisotropy = 16.
  */
 export function createBondiPanoramaMaps() {
-  const tex = sharedLoader.load(assetUrl('textures/bondi-panorama.jpg'))
+  const tex = sharedLoader.load(assetUrl('textures/bondi-panorama.webp'), () => {
+    notifyTextureLoaded()
+  })
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.ClampToEdgeWrapping
   tex.wrapT = THREE.ClampToEdgeWrapping
@@ -481,7 +497,9 @@ export function createBondiPanoramaMaps() {
  * Crisp high-anisotropy texture loader for framed Coursera certificate PNGs.
  */
 export function createCertificateMaps(url) {
-  const tex = sharedLoader.load(assetUrl(url))
+  const tex = sharedLoader.load(assetUrl(url), () => {
+    notifyTextureLoaded()
+  })
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.ClampToEdgeWrapping
   tex.wrapT = THREE.ClampToEdgeWrapping

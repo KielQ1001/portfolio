@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowDownToLine,
@@ -21,7 +21,10 @@ import {
   getLightingModeMeta,
   getNextLightingMode,
 } from './scenes/desk3d/timeOfDay'
-import LaptopScene from './scenes/LaptopScene'
+
+// Code-split the Windows 11 OS shell out of the initial desk bundle; preload seamlessly on laptop hover
+const loadLaptopScene = () => import('./scenes/LaptopScene')
+const LaptopScene = lazy(loadLaptopScene)
 
 function LightingIcon({ modeId, isNight }) {
   if (modeId === 'morning') return <Sunrise className="h-3.5 w-3.5 text-amber-600" />
@@ -46,14 +49,14 @@ export default function App() {
   const toastTimerRef = useRef(null)
   const powerDownTimerRef = useRef(null)
 
-  // Refresh live Sydney clock every 30s when in Auto mode
+  // Refresh live Sydney clock once per minute in Auto mode (paused while Windows 11 is active)
   useEffect(() => {
-    if (lightingMode !== 'auto') return undefined
+    if (lightingMode !== 'auto' || laptopPhase === 'ready') return undefined
     const interval = window.setInterval(() => {
       setClockTick(new Date())
-    }, 30000)
+    }, 60000)
     return () => window.clearInterval(interval)
-  }, [lightingMode])
+  }, [lightingMode, laptopPhase])
 
   useEffect(() => {
     return () => {
@@ -231,16 +234,21 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [activeScene, handleBackToDesk, handleCycleLighting])
 
+  const handlePreloadLaptop = useCallback(() => {
+    loadLaptopScene()
+  }, [])
+
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#2b2826]">
-      {/* Persistent Full-Bleed Live 3D Studio Layer (zero blurred modal backdrop) */}
-      <div className="no-print h-full w-full">
+    <main className="fixed inset-0 overflow-hidden bg-[#231f1d]">
+      {/* Persistent Full-Bleed Live 3D Studio Layer (locked fixed inset-0 for 0.00 CLS) */}
+      <div className="no-print fixed inset-0 overflow-hidden">
         <DeskScene
           activeScene={activeScene}
           laptopPhase={laptopPhase}
           lighting={lighting}
           onLaptopSettled={handleLaptopSettled}
           onUpdateScreenRect={handleUpdateScreenRect}
+          onPreloadLaptop={handlePreloadLaptop}
           resumeZoom={resumeZoom}
           resumeScroll={resumeScroll}
           onSelectScene={handleSelectScene}
@@ -252,13 +260,14 @@ export default function App() {
       {/* Active Scene Overlays */}
       <AnimatePresence mode="wait">
         {activeScene === 'laptop' && (
-          <LaptopScene
-            key="laptop"
-            laptopPhase={laptopPhase}
-            onBootComplete={handleBootComplete}
-            screenOverlayRef={screenOverlayRef}
-            onBackToDesk={handleBackToDesk}
-          />
+          <Suspense key="laptop" fallback={null}>
+            <LaptopScene
+              laptopPhase={laptopPhase}
+              onBootComplete={handleBootComplete}
+              screenOverlayRef={screenOverlayRef}
+              onBackToDesk={handleBackToDesk}
+            />
+          </Suspense>
         )}
 
         {activeScene === 'contact' && (

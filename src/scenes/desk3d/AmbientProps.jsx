@@ -8,9 +8,8 @@ import {
   useProceduralMaps,
 } from './materials'
 
-// Shared world-space plank tile size (world units per texture tile) so every plank & groove
-// aligns seamlessly across all 4 back-wall segments and both side walls with zero scale jumps.
 const PLANK_TILE_SIZE = 2.6
+const NO_RAYCAST = () => null
 
 function createWorldUVBoxGeometry(width, height, depth, wx0, wy0, wz0) {
   const geo = new THREE.BoxGeometry(width, height, depth)
@@ -53,7 +52,6 @@ function createSideWallPlaneGeometry(width, height, wy0, wz0, flipX = false) {
   return geo
 }
 
-// Precomputed world-space planar-UV geometries for all 4 back-wall segments + side walls
 const WALL_LOWER_GEO = createWorldUVBoxGeometry(12, 2.22, 0.28, 0, -0.49, -1.16)
 const WALL_UPPER_GEO = createWorldUVBoxGeometry(12, 2.34, 0.28, 0, 3.33, -1.16)
 const WALL_LEFT_GEO = createWorldUVBoxGeometry(4.82, 1.54, 0.28, -3.59, 1.39, -1.16)
@@ -76,27 +74,27 @@ export default function AmbientProps() {
 
   return (
     <group>
-      {/* ================= SEAMLESS WORLD-SPACE UV WHITE PLANK WALLS ================= */}
+      {/* ================= SEAMLESS WORLD-SPACE UV WHITE PLANK WALLS (NO RAYCAST) ================= */}
       <group position={[0, 0, -1.16]}>
-        <mesh position={[0, -0.49, 0]} geometry={WALL_LOWER_GEO} castShadow receiveShadow>
+        <mesh position={[0, -0.49, 0]} geometry={WALL_LOWER_GEO} raycast={NO_RAYCAST} castShadow receiveShadow>
           <meshStandardMaterial {...wallMaterialProps} />
         </mesh>
-        <mesh position={[0, 3.33, 0]} geometry={WALL_UPPER_GEO} castShadow receiveShadow>
+        <mesh position={[0, 3.33, 0]} geometry={WALL_UPPER_GEO} raycast={NO_RAYCAST} castShadow receiveShadow>
           <meshStandardMaterial {...wallMaterialProps} />
         </mesh>
-        <mesh position={[-3.59, 1.39, 0]} geometry={WALL_LEFT_GEO} castShadow receiveShadow>
+        <mesh position={[-3.59, 1.39, 0]} geometry={WALL_LEFT_GEO} raycast={NO_RAYCAST} castShadow receiveShadow>
           <meshStandardMaterial {...wallMaterialProps} />
         </mesh>
-        <mesh position={[3.59, 1.39, 0]} geometry={WALL_RIGHT_GEO} castShadow receiveShadow>
+        <mesh position={[3.59, 1.39, 0]} geometry={WALL_RIGHT_GEO} raycast={NO_RAYCAST} castShadow receiveShadow>
           <meshStandardMaterial {...wallMaterialProps} />
         </mesh>
       </group>
 
-      {/* Enclosing side plank walls with identical world-space plank UV scale */}
       <mesh
         position={[-5.6, 1.4, 1.2]}
         rotation={[0, Math.PI / 2, 0]}
         geometry={SIDE_WALL_LEFT_GEO}
+        raycast={NO_RAYCAST}
         receiveShadow
       >
         <meshStandardMaterial {...wallMaterialProps} />
@@ -105,11 +103,12 @@ export default function AmbientProps() {
         position={[5.6, 1.4, 1.2]}
         rotation={[0, -Math.PI / 2, 0]}
         geometry={SIDE_WALL_RIGHT_GEO}
+        raycast={NO_RAYCAST}
         receiveShadow
       >
         <meshStandardMaterial {...wallMaterialProps} />
       </mesh>
-      <mesh position={[0, 4.3, 1.2]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 4.3, 1.2]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[12, 6.0]} />
         <meshStandardMaterial
           color="#ebe6df"
@@ -125,6 +124,7 @@ export default function AmbientProps() {
         radius={0.018}
         smoothness={4}
         position={[0, -0.055, 0.1]}
+        raycast={NO_RAYCAST}
         castShadow
         receiveShadow
       >
@@ -136,8 +136,7 @@ export default function AmbientProps() {
         />
       </RoundedBox>
 
-      {/* Apron & tapered cherry-toned legs underneath */}
-      <mesh position={[0, -0.145, -0.45]} castShadow receiveShadow>
+      <mesh position={[0, -0.145, -0.45]} raycast={NO_RAYCAST} castShadow receiveShadow>
         <boxGeometry args={[4.8, 0.08, 0.08]} />
         <meshStandardMaterial color="#4a261b" roughness={0.58} envMapIntensity={0.3} />
       </mesh>
@@ -147,7 +146,7 @@ export default function AmbientProps() {
         [-2.35, -0.85, 0.92],
         [2.35, -0.85, 0.92],
       ].map(([x, y, z], idx) => (
-        <mesh key={idx} position={[x, y, z]} castShadow receiveShadow>
+        <mesh key={idx} position={[x, y, z]} raycast={NO_RAYCAST} castShadow receiveShadow>
           <cylinderGeometry args={[0.042, 0.032, 1.5, 20]} />
           <meshStandardMaterial color="#4e291d" roughness={0.58} envMapIntensity={0.3} />
         </mesh>
@@ -159,6 +158,7 @@ export default function AmbientProps() {
         radius={0.004}
         smoothness={2}
         position={[0, 0.005, 0.18]}
+        raycast={NO_RAYCAST}
         receiveShadow
       >
         <meshStandardMaterial
@@ -171,7 +171,7 @@ export default function AmbientProps() {
 
       {/* ================= PORCELAIN COFFEE MUG ON LEATHER COASTER ================= */}
       <group position={[1.38, 0, -0.24]} rotation={[0, -0.78, 0]}>
-        <mesh position={[0, 0.006, 0]} castShadow receiveShadow>
+        <mesh position={[0, 0.006, 0]} raycast={NO_RAYCAST} castShadow receiveShadow>
           <cylinderGeometry args={[0.142, 0.146, 0.012, 36]} />
           <meshStandardMaterial
             color="#261f1a"
@@ -182,7 +182,7 @@ export default function AmbientProps() {
         </mesh>
 
         <group position={[0, 0.012, 0]}>
-          <mesh position={[0, 0.105, 0]} castShadow receiveShadow>
+          <mesh position={[0, 0.105, 0]} raycast={NO_RAYCAST} castShadow receiveShadow>
             <cylinderGeometry args={[0.094, 0.086, 0.21, 32]} />
             <meshStandardMaterial
               map={porcelainMaps.map}
@@ -193,11 +193,11 @@ export default function AmbientProps() {
               envMapIntensity={0.62}
             />
           </mesh>
-          <mesh position={[0, 0.194, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.194, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
             <circleGeometry args={[0.081, 28]} />
             <meshStandardMaterial color="#26150c" roughness={0.18} metalness={0.08} />
           </mesh>
-          <mesh position={[0, 0.208, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.208, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
             <torusGeometry args={[0.088, 0.008, 14, 32]} />
             <meshStandardMaterial
               map={porcelainMaps.map}
@@ -206,7 +206,7 @@ export default function AmbientProps() {
               envMapIntensity={0.62}
             />
           </mesh>
-          <mesh position={[0.102, 0.108, 0]} rotation={[0, 0, -Math.PI / 2]} castShadow>
+          <mesh position={[0.102, 0.108, 0]} rotation={[0, 0, -Math.PI / 2]} raycast={NO_RAYCAST} castShadow>
             <torusGeometry args={[0.052, 0.012, 14, 24, Math.PI]} />
             <meshStandardMaterial
               map={porcelainMaps.map}
