@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { assetUrl } from '../../utils/assetUrl'
 import { preloadMeshoptGLTF, useMeshoptGLTF } from './gltfLoader'
 
-const LAPTOP_MODEL_PATH = assetUrl('models/laptop.glb')
+const LAPTOP_MODEL_PATH = assetUrl('assets/scene/laptop.glb')
 preloadMeshoptGLTF(LAPTOP_MODEL_PATH)
 
 const TARGET_WIDTH = 1.28
@@ -143,7 +143,7 @@ export default function LaptopProp({
       : frameMesh.material.clone()
     baseMaterial.metalness = 0.52
     baseMaterial.roughness = 0.38
-    baseMaterial.envMapIntensity = 0.72
+    baseMaterial.envMapIntensity = 0.45
     baseMaterial.emissiveIntensity = 0
 
     const lidMaterial = Array.isArray(screenMesh.material)
@@ -156,7 +156,7 @@ export default function LaptopProp({
     lidMaterial.emissiveMap = null
     lidMaterial.emissive = new THREE.Color('#000000')
     lidMaterial.emissiveIntensity = 0
-    lidMaterial.envMapIntensity = 0.72
+    lidMaterial.envMapIntensity = 0.45
     lidMaterial.needsUpdate = true
 
     const normalizedBaseSize = new THREE.Vector3()
@@ -230,11 +230,9 @@ export default function LaptopProp({
           LID_OPEN_CLOSE_SPEED,
           delta,
         )
-        state.gl.shadowMap.needsUpdate = true
         moving = true
       } else if (diff > 0) {
         lidRef.current.rotation.x = targetLidRot
-        state.gl.shadowMap.needsUpdate = true
       }
     }
 
@@ -348,8 +346,6 @@ export default function LaptopProp({
         geometry={prepared.baseGeo}
         material={prepared.baseMaterial}
         raycast={NO_RAYCAST}
-        castShadow
-        receiveShadow
       />
 
       {/* Hinged Display Lid */}
@@ -362,8 +358,6 @@ export default function LaptopProp({
           geometry={prepared.lidGeo}
           material={prepared.lidMaterial}
           raycast={NO_RAYCAST}
-          castShadow
-          receiveShadow
         />
 
         {/* Powered-Off Obsidian Black Reflective Glass Screen */}

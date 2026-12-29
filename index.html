@@ -7,14 +7,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Portfolio OS — Interactive Desk</title>
 
-    <!-- Preload core Meshopt-compressed 3D desk models in parallel with JS bundle -->
-    <link rel="preload" href="%BASE_URL%models/laptop.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/desk_lamp.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/the_pen.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/picture_frame.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/wall_clock_1k/wall_clock_1k.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/potted_plant_04_1k/potted_plant_04_1k.glb" as="fetch" crossorigin />
-    <link rel="preload" href="%BASE_URL%models/fidget_spinner__hand_spinner/scene.glb" as="fetch" crossorigin />
+    <!-- Preload the 3 consolidated 3D scene GLBs and default initial time-of-day lightmaps -->
+    <link rel="preload" href="%BASE_URL%assets/scene/desk-set.glb" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%assets/scene/props.glb" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%assets/scene/laptop.glb" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%assets/scene/lightmaps/lightmap-desk-day.webp" as="image" crossorigin />
+    <link rel="preload" href="%BASE_URL%assets/scene/lightmaps/lightmap-wall-day.webp" as="image" crossorigin />
+    <link rel="preload" href="%BASE_URL%assets/scene/lightmaps/lightmap-props-day.webp" as="image" crossorigin />
 
     <style>
       html, body, #root {

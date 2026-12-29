@@ -1,29 +1,146 @@
-import { Suspense, useEffect } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
-import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
-import { Bloom, EffectComposer, ToneMapping } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { CERTIFICATES } from '../../data/certificates'
-import AmbientProps from './AmbientProps'
+import BakedStudioScene from './BakedStudioScene'
 import BondiCoastline from './BondiCoastline'
 import CameraRig from './CameraRig'
 import CertificateFrameProp from './CertificateFrameProp'
-import {
-  DeskLampProp,
-  FidgetSpinnerProp,
-  PenProp,
-  PottedPlantProp,
-  WallClockProp,
-} from './DeskProps'
+import { PenProp, WallClockProp } from './DeskProps'
 import LaptopProp from './LaptopProp'
 import { subscribeTextureLoad } from './materials'
 import ResumeProp from './ResumeProp'
 import WindowProp from './WindowProp'
 
+const DYNAMIC_LIGHT_PRESETS = {
+  morning: { sky: '#ffe6cb', ground: '#6b5647', hemi: 1.05, env: 0.2 },
+  day: { sky: '#eef5fc', ground: '#6f5c4c', hemi: 1.25, env: 0.22 },
+  golden: { sky: '#ffc78e', ground: '#564133', hemi: 0.92, env: 0.18 },
+  night: { sky: '#6f89b8', ground: '#3d2c1e', hemi: 0.3, env: 0.11 },
+}
+
+function getDynamicTarget(lighting) {
+  const w = lighting.shaderWeights || { morning: 0, day: 1, golden: 0, night: 0 }
+  const hemi =
+    w.morning * DYNAMIC_LIGHT_PRESETS.morning.hemi +
+    w.day * DYNAMIC_LIGHT_PRESETS.day.hemi +
+    w.golden * DYNAMIC_LIGHT_PRESETS.golden.hemi +
+    w.night * DYNAMIC_LIGHT_PRESETS.night.hemi
+  const env =
+    w.morning * DYNAMIC_LIGHT_PRESETS.morning.env +
+    w.day * DYNAMIC_LIGHT_PRESETS.day.env +
+    w.golden * DYNAMIC_LIGHT_PRESETS.golden.env +
+    w.night * DYNAMIC_LIGHT_PRESETS.night.env
+  return { hemi, env }
+}
+
 /**
- * Fires once Suspense finishes loading all GLB desk props:
- * bakes the initial static shadow map, triggers an immediate render, and fades out the inline HTML loader.
+ * Generates a single lightweight procedural RoomEnvironment PMREM once on mount
+ * (disposed on unmount) and smoothly drives a single shadow-free HemisphereLight
+ * so dynamic non-baked items (laptop, resume, pen, clock hands) blend naturally
+ * across Morning, Day, Golden, and Night with zero shadow maps or post-processing.
+ */
+function DynamicEnvironmentAndFill({ lighting, isWebGLFrozen }) {
+  const get = useThree((s) => s.get)
+  const hemiRef = useRef(null)
+
+  const targetSky = useMemo(() => new THREE.Color(), [])
+  const targetGround = useMemo(() => new THREE.Color(), [])
+
+  useEffect(() => {
+    const { gl, scene, invalidate } = get()
+    const pmrem = new THREE.PMREMGenerator(gl)
+    const roomEnv = new RoomEnvironment()
+    const envRT = pmrem.fromScene(roomEnv, 0.04)
+    const prevEnv = scene.environment
+    scene.environment = envRT.texture
+    scene.environmentIntensity = getDynamicTarget(lighting).env
+    invalidate()
+
+    return () => {
+      scene.environment = prevEnv
+      envRT.dispose()
+      roomEnv.dispose()
+      pmrem.dispose()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [get])
+
+  useFrame((state, rawDelta) => {
+    if (isWebGLFrozen) return
+    const delta = Math.min(rawDelta, 0.05)
+    const { hemi, env } = getDynamicTarget(lighting)
+    let moving = false
+
+    const targetScene = state.scene
+    const envDiff = Math.abs((targetScene.environmentIntensity ?? 0.2) - env)
+    if (envDiff > 0.001) {
+      targetScene.environmentIntensity = THREE.MathUtils.damp(
+        targetScene.environmentIntensity ?? 0.2,
+        env,
+        5.2,
+        delta,
+      )
+      moving = true
+    } else if (envDiff > 0) {
+      targetScene.environmentIntensity = env
+    }
+
+    if (hemiRef.current) {
+      const hDiff = Math.abs(hemiRef.current.intensity - hemi)
+      if (hDiff > 0.001) {
+        hemiRef.current.intensity = THREE.MathUtils.damp(
+          hemiRef.current.intensity,
+          hemi,
+          5.2,
+          delta,
+        )
+        moving = true
+      } else if (hDiff > 0) {
+        hemiRef.current.intensity = hemi
+      }
+
+      targetSky.set(lighting.hemiSky || '#eef5fb')
+      targetGround.set(lighting.isLampOn ? '#5c3f28' : lighting.hemiGround || '#6e5a49')
+      const cDiff =
+        Math.abs(hemiRef.current.color.r - targetSky.r) +
+        Math.abs(hemiRef.current.color.g - targetSky.g) +
+        Math.abs(hemiRef.current.color.b - targetSky.b) +
+        Math.abs(hemiRef.current.groundColor.r - targetGround.r) +
+        Math.abs(hemiRef.current.groundColor.g - targetGround.g) +
+        Math.abs(hemiRef.current.groundColor.b - targetGround.b)
+      if (cDiff > 0.004) {
+        const alpha = 1 - Math.exp(-5.2 * delta)
+        hemiRef.current.color.lerp(targetSky, alpha)
+        hemiRef.current.groundColor.lerp(targetGround, alpha)
+        moving = true
+      } else if (cDiff > 0) {
+        hemiRef.current.color.copy(targetSky)
+        hemiRef.current.groundColor.copy(targetGround)
+      }
+    }
+
+    if (moving) {
+      state.invalidate()
+    }
+  })
+
+  return (
+    <hemisphereLight
+      ref={hemiRef}
+      args={[
+        lighting.hemiSky || '#eef5fb',
+        lighting.isLampOn ? '#5c3f28' : lighting.hemiGround || '#6e5a49',
+        getDynamicTarget(lighting).hemi,
+      ]}
+    />
+  )
+}
+
+/**
+ * Fires once Suspense finishes loading the 3 consolidated GLBs:
+ * triggers an immediate frame, exposes lightweight render stats, and fades out the inline loader.
  */
 function SceneReadyTrigger() {
   const get = useThree((s) => s.get)
@@ -31,26 +148,32 @@ function SceneReadyTrigger() {
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
       const { gl, invalidate } = get()
-      gl.shadowMap.autoUpdate = false
-      gl.shadowMap.needsUpdate = true
       invalidate()
+      window.__PORTFOLIO_RENDER_STATS__ = () => ({
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+      })
       const loader = document.getElementById('initial-loader')
       if (loader) {
         loader.classList.add('is-ready')
         window.setTimeout(() => loader.remove(), 380)
       }
     })
-    return () => window.cancelAnimationFrame(raf)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      delete window.__PORTFOLIO_RENDER_STATS__
+    }
   }, [get])
 
   return null
 }
 
 /**
- * Coordinates on-demand rendering (`frameloop="demand"`) and frozen static shadow maps:
+ * Coordinates on-demand rendering (`frameloop="demand"`):
  * - Re-renders on scene/lighting/hover/scroll transitions and viewport resize.
  * - Triggers pointermove invalidation ONLY for subtle desk/window/paper parallax (never inside Windows 11).
- * - Freezes shadow maps between static frames (re-bakes only on initial load, lighting mode change, or active animation).
  */
 function DemandController({
   cameraGoal,
@@ -66,27 +189,15 @@ function DemandController({
 }) {
   const get = useThree((s) => s.get)
 
-  // Re-bake shadow map + render when time-of-day lighting changes (Wall Clock / T shortcut)
-  useEffect(() => {
-    if (isWebGLFrozen) return
-    const { gl, invalidate } = get()
-    gl.shadowMap.needsUpdate = true
-    invalidate()
-  }, [
-    get,
-    isWebGLFrozen,
-    lighting.modeId,
-    lighting.effectiveHour,
-    lighting.isLampOn,
-  ])
-
-  // Trigger render on interactive state transitions (including exiting Windows 11 back to desk)
   useEffect(() => {
     if (isWebGLFrozen) return
     get().invalidate()
   }, [
     get,
     isWebGLFrozen,
+    lighting.modeId,
+    lighting.effectiveHour,
+    lighting.isLampOn,
     cameraGoal,
     hoveredTarget,
     isLaptopOpen,
@@ -97,7 +208,6 @@ function DemandController({
     resumeScroll,
   ])
 
-  // Re-render whenever async WebP/PNG textures finish loading
   useEffect(() => {
     return subscribeTextureLoad(() => {
       if (!isWebGLFrozen) {
@@ -106,14 +216,12 @@ function DemandController({
     })
   }, [get, isWebGLFrozen])
 
-  // Trigger a single frame on viewport resize (keeps projected OS bezel aligned even while frozen)
   useEffect(() => {
     const onResize = () => get().invalidate()
     window.addEventListener('resize', onResize, { passive: true })
     return () => window.removeEventListener('resize', onResize)
   }, [get])
 
-  // Lightweight passive pointermove invalidation for desk/window parallax & paper tilt (zero setState; disabled inside Windows 11)
   useEffect(() => {
     if (isWebGLFrozen || cameraGoal === 'contact' || cameraGoal === 'laptop') {
       return undefined
@@ -153,18 +261,14 @@ export default function DeskCanvas({
   return (
     <Canvas
       frameloop="demand"
-      shadows
+      shadows={false}
       dpr={[1, 1.5]}
       camera={{ position: [0, 1.66, 3.42], fov: 36, near: 0.1, far: 160 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
-        // Prevent double tone mapping: ACES_FILMIC runs once inside EffectComposer
-        toneMapping: THREE.NoToneMapping,
-      }}
-      onCreated={({ gl }) => {
-        gl.shadowMap.autoUpdate = false
-        gl.shadowMap.needsUpdate = true
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.0,
       }}
       onPointerMissed={() => {
         onHoverChange?.(null)
@@ -189,78 +293,11 @@ export default function DeskCanvas({
         isWebGLFrozen={isWebGLFrozen}
       />
 
-      {/* Exterior Directional Sunlight / Moonlight capped at 1024x1024 shadow map */}
-      <directionalLight
-        position={lighting.sunPosition}
-        intensity={lighting.sunIntensity}
-        color={lighting.sunColor}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-4.2}
-        shadow-camera-right={4.2}
-        shadow-camera-top={3.6}
-        shadow-camera-bottom={-2.2}
-        shadow-camera-near={1.0}
-        shadow-camera-far={22}
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.025}
-        shadow-radius={3.0}
+      {/* Lightweight RoomEnvironment PMREM + single shadow-free HemisphereLight for dynamic items */}
+      <DynamicEnvironmentAndFill
+        lighting={lighting}
+        isWebGLFrozen={isWebGLFrozen}
       />
-
-      {/* Soft indoor bounce from the window aperture */}
-      <directionalLight
-        position={[0.6, 2.2, 3.4]}
-        intensity={lighting.isNightPhase ? 0.06 : 0.36}
-        color={lighting.ambientColor}
-      />
-
-      {/* Dynamic hemisphere & subtle ambient room fill */}
-      <hemisphereLight
-        args={[lighting.hemiSky, lighting.hemiGround, lighting.hemiIntensity]}
-      />
-      <ambientLight
-        intensity={lighting.ambientIntensity}
-        color={lighting.ambientColor}
-      />
-
-      {/* Procedural Studio Environment — strictly Lightformers (zero external HDR fetches) */}
-      <Environment
-        resolution={256}
-        frames={1}
-        environmentIntensity={lighting.envIntensity}
-      >
-        <Lightformer
-          form="rect"
-          intensity={1.5}
-          color="#f7f2ea"
-          scale={[8, 6, 1]}
-          position={[0, 5, 1]}
-          rotation={[Math.PI / 2, 0, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={2.2}
-          color="#ffe9cc"
-          scale={[5, 3, 1]}
-          position={[0, 2, -5]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.8}
-          color="#d9d2c7"
-          scale={[5, 4, 1]}
-          position={[-5, 2, 1]}
-          rotation={[0, Math.PI / 2, 0]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.8}
-          color="#d6cfc4"
-          scale={[5, 4, 1]}
-          position={[5, 2, 1]}
-          rotation={[0, -Math.PI / 2, 0]}
-        />
-      </Environment>
 
       {/* Art-directed Camera Rig (no OrbitControls) */}
       <CameraRig cameraGoal={cameraGoal} isWebGLFrozen={isWebGLFrozen} />
@@ -268,41 +305,20 @@ export default function DeskCanvas({
       <Suspense fallback={null}>
         <SceneReadyTrigger />
 
-        {/* Baked Contact Shadows inside Suspense so frames={1} bakes AFTER all GLB props mount (0ms per-frame cost) */}
-        <ContactShadows
-          position={[0, 0.002, 0.1]}
-          frames={1}
-          resolution={512}
-          opacity={0.42}
-          blur={2}
-          far={1.2}
-          scale={7.2}
-          color="#1a120c"
-        />
-
         <BondiCoastline lighting={lighting} isWebGLFrozen={isWebGLFrozen} />
 
-        <AmbientProps />
+        {/* Consolidated Blender-baked static room & props with UV1 dual-lightmap blending */}
+        <BakedStudioScene lighting={lighting} isWebGLFrozen={isWebGLFrozen} />
 
+        {/* Subtle window glass + 2-triangle interactive window hitbox */}
         <WindowProp
-          isHovered={hoveredTarget === 'windowView'}
           isWebGLFrozen={isWebGLFrozen}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
         />
 
-        {/* Loaded & Box3-normalized Meshopt GLB Desk & Wall Props */}
-        <DeskLampProp lighting={lighting} isWebGLFrozen={isWebGLFrozen} />
-        <FidgetSpinnerProp
-          isHovered={hoveredTarget === 'spinner'}
-          isWebGLFrozen={isWebGLFrozen}
-          onHoverChange={onHoverChange}
-          interactive={interactive}
-        />
-        <PottedPlantProp />
-
-        {/* Interactive Framed Coursera Certificates */}
+        {/* Interactive Wall Hitboxes + Liftable Framed Coursera Certificates */}
         {CERTIFICATES.map((cert) => (
           <CertificateFrameProp
             key={cert.id}
@@ -321,6 +337,7 @@ export default function DeskCanvas({
           />
         ))}
 
+        {/* Dynamic Clock Hands + 12-triangle Time-of-Day Hitbox */}
         <WallClockProp
           effectiveHour={lighting.effectiveHour}
           isHovered={hoveredTarget === 'clock'}
@@ -330,6 +347,7 @@ export default function DeskCanvas({
           interactive={interactive}
         />
 
+        {/* Interactive Executive Pen + 12-triangle Contact Card Hitbox */}
         <PenProp
           isHovered={hoveredTarget === 'contact'}
           isWebGLFrozen={isWebGLFrozen}
@@ -338,6 +356,7 @@ export default function DeskCanvas({
           interactive={interactive}
         />
 
+        {/* Hinged 3D Laptop (assets/scene/laptop.glb) */}
         <LaptopProp
           isHovered={hoveredTarget === 'laptop'}
           isOpen={isLaptopOpen}
@@ -350,6 +369,7 @@ export default function DeskCanvas({
           interactive={interactive}
         />
 
+        {/* Liftable Cotton Resume Stack */}
         <ResumeProp
           isHovered={hoveredTarget === 'resume'}
           isPickedUp={isResumePickedUp}
@@ -364,12 +384,6 @@ export default function DeskCanvas({
           interactive={interactive}
         />
       </Suspense>
-
-      {/* Lightweight post-processing: N8AO removed, multisampling disabled for crisp 0-stall frames */}
-      <EffectComposer multisampling={0}>
-        <Bloom intensity={0.3} luminanceThreshold={1.45} mipmapBlur />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      </EffectComposer>
     </Canvas>
   )
 }

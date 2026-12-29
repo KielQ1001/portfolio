@@ -1,22 +1,15 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { assetUrl } from '../../utils/assetUrl'
-import { preloadMeshoptGLTF, useMeshoptGLTF } from './gltfLoader'
 import { createCertificateMaps, useProceduralMaps } from './materials'
-
-const FRAME_MODEL_PATH = assetUrl('models/picture_frame.glb')
-preloadMeshoptGLTF(FRAME_MODEL_PATH)
 
 const NO_RAYCAST = () => null
 const EPS = 0.0005
 
 const FRAME_OUTER_W = 0.495
 const FRAME_OUTER_H = 0.415
-const SCALE_X = FRAME_OUTER_W / 2.0
-const SCALE_Y = FRAME_OUTER_H / 1.333333
-const SCALE_Z = SCALE_Y
-const FRAME_DEPTH = 0.18 * SCALE_Z
+const FRAME_DEPTH = 0.056
+const FRAME_BORDER = 0.036
 
 const BACKING_W = 0.422
 const BACKING_H = 0.32
@@ -27,9 +20,13 @@ const PICKUP_BASE_ROT_X = -0.2023
 const FULL_VIEW_POS = [0, 1.359, 2.336]
 const ZOOMED_BASE_POS = [0, 1.411, 2.591]
 
+/**
+ * Interactive hitbox + liftable high-DPI Coursera certificate inspection view.
+ * At rest, the statically baked frames inside assets/scene/props.glb render on the wall;
+ * when clicked, this lightweight procedural wooden frame lifts smoothly to the camera for reading.
+ */
 export default function CertificateFrameProp({
   cert,
-  isHovered = false,
   isPickedUp = false,
   isZoomed = false,
   scrollOffset = 0,
@@ -41,38 +38,14 @@ export default function CertificateFrameProp({
   onToggleZoom,
   interactive = true,
 }) {
-  const { scene } = useMeshoptGLTF(FRAME_MODEL_PATH)
   const frameGroupRef = useRef(null)
   const certMatRef = useRef(null)
   const scrimMatRef = useRef(null)
   const scrimMeshRef = useRef(null)
-  const readingLightRef = useRef(null)
 
   const certMaps = useProceduralMaps(`cert-${cert.id}`, () =>
     createCertificateMaps(cert.imageUrl),
   )
-
-  const frameModel = useMemo(() => {
-    const clone = scene.clone(true)
-    clone.traverse((child) => {
-      if (!child.isMesh) return
-      child.castShadow = true
-      child.receiveShadow = true
-      child.raycast = NO_RAYCAST
-      if (child.material) {
-        const mats = Array.isArray(child.material)
-          ? child.material.map((m) => m.clone())
-          : [child.material.clone()]
-        mats.forEach((m) => {
-          if ('envMapIntensity' in m) {
-            m.envMapIntensity = 0.52
-          }
-        })
-        child.material = Array.isArray(child.material) ? mats : mats[0]
-      }
-    })
-    return clone
-  }, [scene])
 
   const restPos = cert.position
 
@@ -80,7 +53,6 @@ export default function CertificateFrameProp({
     if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
     let moving = false
-    let frameMoved = false
 
     if (frameGroupRef.current) {
       const panShift = isZoomed ? scrollOffset * 0.1 : 0
@@ -98,7 +70,7 @@ export default function CertificateFrameProp({
         ? isZoomed
           ? ZOOMED_BASE_POS[2] - panShift * 0.2009
           : FULL_VIEW_POS[2]
-        : restPos[2] + (isHovered ? 0.025 : 0)
+        : restPos[2]
 
       const tiltAmp = isZoomed ? 0.016 : 0.035
       const targetRotX = isPickedUp
@@ -106,9 +78,8 @@ export default function CertificateFrameProp({
         : 0
       const targetRotY = isPickedUp ? state.pointer.x * tiltAmp : 0
       const targetRotZ = isPickedUp ? -state.pointer.x * (tiltAmp * 0.35) : 0
-      const targetScale = !isPickedUp && isHovered ? 1.03 : 1.0
 
-      const speed = isPickedUp ? 6.4 : 6.8
+      const speed = isPickedUp ? 6.4 : 7.5
       const posDiff =
         Math.abs(frameGroupRef.current.position.x - targetX) +
         Math.abs(frameGroupRef.current.position.y - targetY) +
@@ -117,9 +88,9 @@ export default function CertificateFrameProp({
         Math.abs(frameGroupRef.current.rotation.x - targetRotX) +
         Math.abs(frameGroupRef.current.rotation.y - targetRotY) +
         Math.abs(frameGroupRef.current.rotation.z - targetRotZ)
-      const scaleDiff = Math.abs(frameGroupRef.current.scale.x - targetScale)
 
-      if (posDiff > EPS || rotDiff > EPS || scaleDiff > EPS) {
+      if (posDiff > EPS || rotDiff > EPS) {
+        frameGroupRef.current.visible = true
         frameGroupRef.current.position.x = THREE.MathUtils.damp(
           frameGroupRef.current.position.x,
           targetX,
@@ -156,31 +127,18 @@ export default function CertificateFrameProp({
           speed,
           delta,
         )
-        const nextScale = THREE.MathUtils.damp(
-          frameGroupRef.current.scale.x,
-          targetScale,
-          7.5,
-          delta,
-        )
-        frameGroupRef.current.scale.setScalar(nextScale)
         moving = true
-        frameMoved = true
-      } else if (posDiff > 0 || rotDiff > 0 || scaleDiff > 0) {
-        frameGroupRef.current.position.set(targetX, targetY, targetZ)
-        frameGroupRef.current.rotation.set(targetRotX, targetRotY, targetRotZ)
-        frameGroupRef.current.scale.setScalar(targetScale)
-        frameMoved = true
+      } else {
+        if (posDiff > 0 || rotDiff > 0) {
+          frameGroupRef.current.position.set(targetX, targetY, targetZ)
+          frameGroupRef.current.rotation.set(targetRotX, targetRotY, targetRotZ)
+        }
+        frameGroupRef.current.visible = isPickedUp
       }
     }
 
     if (certMatRef.current) {
-      const targetEmissive = isPickedUp
-        ? isNightPhase
-          ? 0.48
-          : 0.34
-        : isNightPhase
-          ? 0.04
-          : 0
+      const targetEmissive = isPickedUp ? (isNightPhase ? 0.72 : 0.45) : 0
       const diff = Math.abs(certMatRef.current.emissiveIntensity - targetEmissive)
       if (diff > 0.002) {
         const next = THREE.MathUtils.damp(
@@ -215,26 +173,6 @@ export default function CertificateFrameProp({
       }
     }
 
-    if (readingLightRef.current) {
-      const targetIntensity = isPickedUp ? (isNightPhase ? 1.1 : 0.65) : 0
-      const diff = Math.abs(readingLightRef.current.intensity - targetIntensity)
-      if (diff > 0.002) {
-        const next = THREE.MathUtils.damp(
-          readingLightRef.current.intensity,
-          targetIntensity,
-          5.5,
-          delta,
-        )
-        readingLightRef.current.intensity = next < 0.005 ? 0 : next
-        moving = true
-      } else if (diff > 0) {
-        readingLightRef.current.intensity = targetIntensity
-      }
-    }
-
-    if (frameMoved) {
-      state.gl.shadowMap.needsUpdate = true
-    }
     if (moving) {
       state.invalidate()
     }
@@ -289,40 +227,57 @@ export default function CertificateFrameProp({
         />
       </mesh>
 
-      <pointLight
-        ref={readingLightRef}
-        position={[0, 1.58, 3.3]}
-        intensity={0}
-        distance={6.5}
-        decay={1}
-        color={isNightPhase ? '#ffd6a1' : '#fffaf2'}
-      />
-
-      {/* Animated Framed Certificate Group */}
-      <group ref={frameGroupRef} position={restPos}>
-        <group
-          position={[0, 0, FRAME_DEPTH * 0.5]}
-          rotation={[0, Math.PI, 0]}
-          scale={[SCALE_X, SCALE_Y, SCALE_Z]}
+      {/* Lightweight lifted wooden frame (visible only during inspection/animation) */}
+      <group ref={frameGroupRef} visible={false} position={restPos}>
+        {/* Top, bottom, left, right wooden moldings */}
+        <mesh
+          position={[0, (FRAME_OUTER_H - FRAME_BORDER) / 2, FRAME_DEPTH * 0.5]}
+          raycast={NO_RAYCAST}
         >
-          <primitive object={frameModel} />
-        </group>
+          <boxGeometry args={[FRAME_OUTER_W, FRAME_BORDER, FRAME_DEPTH]} />
+          <meshStandardMaterial color="#4b2f21" roughness={0.55} metalness={0.05} />
+        </mesh>
+        <mesh
+          position={[0, -(FRAME_OUTER_H - FRAME_BORDER) / 2, FRAME_DEPTH * 0.5]}
+          raycast={NO_RAYCAST}
+        >
+          <boxGeometry args={[FRAME_OUTER_W, FRAME_BORDER, FRAME_DEPTH]} />
+          <meshStandardMaterial color="#4b2f21" roughness={0.55} metalness={0.05} />
+        </mesh>
+        <mesh
+          position={[-(FRAME_OUTER_W - FRAME_BORDER) / 2, 0, FRAME_DEPTH * 0.5]}
+          raycast={NO_RAYCAST}
+        >
+          <boxGeometry
+            args={[FRAME_BORDER, FRAME_OUTER_H - FRAME_BORDER * 2, FRAME_DEPTH]}
+          />
+          <meshStandardMaterial color="#4b2f21" roughness={0.55} metalness={0.05} />
+        </mesh>
+        <mesh
+          position={[(FRAME_OUTER_W - FRAME_BORDER) / 2, 0, FRAME_DEPTH * 0.5]}
+          raycast={NO_RAYCAST}
+        >
+          <boxGeometry
+            args={[FRAME_BORDER, FRAME_OUTER_H - FRAME_BORDER * 2, FRAME_DEPTH]}
+          />
+          <meshStandardMaterial color="#4b2f21" roughness={0.55} metalness={0.05} />
+        </mesh>
 
-        <mesh position={[0, 0, 0.018]} raycast={NO_RAYCAST} receiveShadow>
+        {/* Cream matboard backing */}
+        <mesh position={[0, 0, 0.018]} raycast={NO_RAYCAST}>
           <planeGeometry args={[BACKING_W, BACKING_H]} />
           <meshStandardMaterial
             color="#f4f1ea"
             roughness={0.96}
             metalness={0}
-            envMapIntensity={0.08}
+            envMapIntensity={0.05}
           />
         </mesh>
 
-        {/* 2-triangle certificate plane (raycasts ONLY while picked up for zoom toggle) */}
+        {/* 2-triangle crisp certificate artwork plane */}
         <mesh
           position={[0, 0, 0.0205]}
           raycast={isPickedUp ? undefined : NO_RAYCAST}
-          receiveShadow
           onPointerOver={(event) => {
             if (!isPickedUp) return
             event.stopPropagation()
@@ -348,7 +303,7 @@ export default function CertificateFrameProp({
             emissiveIntensity={0}
             roughness={0.94}
             metalness={0}
-            envMapIntensity={0.08}
+            envMapIntensity={0.05}
           />
         </mesh>
       </group>

@@ -39,7 +39,6 @@ export default function ResumeProp({
   const faceMatRef = useRef(null)
   const scrimMatRef = useRef(null)
   const scrimMeshRef = useRef(null)
-  const readingLightRef = useRef(null)
 
   const paperMaps = useProceduralMaps('resume-paper-hd-v4', createResumePaperMaps)
 
@@ -50,7 +49,6 @@ export default function ResumeProp({
     if (isWebGLFrozen) return
     const delta = Math.min(rawDelta, 0.05)
     let moving = false
-    let sheetMoved = false
 
     if (topSheetRef.current) {
       const panShift = isZoomed ? scrollOffset * 0.28 : 0
@@ -127,11 +125,9 @@ export default function ResumeProp({
           delta,
         )
         moving = true
-        sheetMoved = true
       } else if (posDiff > 0 || rotDiff > 0) {
         topSheetRef.current.position.set(targetX, targetY, targetZ)
         topSheetRef.current.rotation.set(targetRotX, targetRotY, targetRotZ)
-        sheetMoved = true
       }
     }
 
@@ -155,7 +151,14 @@ export default function ResumeProp({
     }
 
     if (faceMatRef.current) {
-      const targetEmissive = isPickedUp ? (isNightPhase ? 0.46 : 0.32) : 0
+      // Subtle warm lamp-lit readability at night (desk lamp sits right behind the paper stack)
+      const targetEmissive = isPickedUp
+        ? isNightPhase
+          ? 0.72
+          : 0.42
+        : isNightPhase
+          ? 0.22
+          : 0.08
       const diff = Math.abs(faceMatRef.current.emissiveIntensity - targetEmissive)
       if (diff > 0.002) {
         const next = THREE.MathUtils.damp(
@@ -171,26 +174,6 @@ export default function ResumeProp({
       }
     }
 
-    if (readingLightRef.current) {
-      const targetIntensity = isPickedUp ? (isNightPhase ? 1.0 : 0.55) : 0
-      const diff = Math.abs(readingLightRef.current.intensity - targetIntensity)
-      if (diff > 0.002) {
-        const next = THREE.MathUtils.damp(
-          readingLightRef.current.intensity,
-          targetIntensity,
-          5.5,
-          delta,
-        )
-        readingLightRef.current.intensity = next < 0.005 ? 0 : next
-        moving = true
-      } else if (diff > 0) {
-        readingLightRef.current.intensity = targetIntensity
-      }
-    }
-
-    if (sheetMoved) {
-      state.gl.shadowMap.needsUpdate = true
-    }
     if (moving) {
       state.invalidate()
     }
@@ -232,8 +215,6 @@ export default function ResumeProp({
             position={[sheet.offsetX, sheet.y, sheet.offsetZ]}
             rotation={[0, sheet.rotY, 0]}
             raycast={NO_RAYCAST}
-            castShadow
-            receiveShadow
           >
             <meshStandardMaterial
               color={sheet.color}
@@ -268,16 +249,6 @@ export default function ResumeProp({
         />
       </mesh>
 
-      {/* Broad frontal reading fill */}
-      <pointLight
-        ref={readingLightRef}
-        position={[0, 1.65, 3.2]}
-        intensity={0}
-        distance={7.5}
-        decay={1}
-        color="#ffd296"
-      />
-
       {/* Top Printed Resume Sheet */}
       <group ref={topSheetRef} position={restPos} rotation={[0, restRotY, 0]}>
         <RoundedBox
@@ -285,8 +256,6 @@ export default function ResumeProp({
           radius={0.0015}
           smoothness={2}
           raycast={NO_RAYCAST}
-          castShadow
-          receiveShadow
         >
           <meshStandardMaterial
             color="#ede8de"
@@ -301,7 +270,6 @@ export default function ResumeProp({
           position={[0, 0.0024, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           raycast={isPickedUp ? undefined : NO_RAYCAST}
-          receiveShadow
           onPointerOver={(event) => {
             if (!isPickedUp) return
             event.stopPropagation()
@@ -335,19 +303,19 @@ export default function ResumeProp({
 
         {/* Compact brushed brass paperclip (zero raycasting) */}
         <group position={[-0.282, 0.0036, -0.412]} rotation={[0, 0.06, 0]}>
-          <mesh position={[-0.0052, 0, 0.008]} raycast={NO_RAYCAST} castShadow>
+          <mesh position={[-0.0052, 0, 0.008]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0024, 0.0022, 0.048]} />
             <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[0.0052, 0, 0.004]} raycast={NO_RAYCAST} castShadow>
+          <mesh position={[0.0052, 0, 0.004]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0024, 0.0022, 0.04]} />
             <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[0, 0, -0.016]} raycast={NO_RAYCAST} castShadow>
+          <mesh position={[0, 0, -0.016]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0128, 0.0022, 0.0024]} />
             <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>
-          <mesh position={[-0.0015, 0, 0.031]} raycast={NO_RAYCAST} castShadow>
+          <mesh position={[-0.0015, 0, 0.031]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0098, 0.0022, 0.0024]} />
             <meshStandardMaterial color="#a98752" roughness={0.32} metalness={0.82} />
           </mesh>

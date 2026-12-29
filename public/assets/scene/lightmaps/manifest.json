@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "lightmapRange": 2.5,
+  "gamma": 2.2,
+  "encoding": "pow(clamp(linear / lightmapRange, 0.0, 1.0), 1.0 / gamma)",
+  "resolutions": {
+    "desk": 1024,
+    "wall": 512,
+    "props": 1024
+  },
+  "states": [
+    "morning",
+    "day",
+    "golden",
+    "night"
+  ],
+  "files": {
+    "desk": {
+      "morning": "lightmap-desk-morning.webp",
+      "day": "lightmap-desk-day.webp",
+      "golden": "lightmap-desk-golden.webp",
+      "night": "lightmap-desk-night.webp"
+    },
+    "wall": {
+      "morning": "lightmap-wall-morning.webp",
+      "day": "lightmap-wall-day.webp",
+      "golden": "lightmap-wall-golden.webp",
+      "night": "lightmap-wall-night.webp"
+    },
+    "props": {
+      "morning": "lightmap-props-morning.webp",
+      "day": "lightmap-props-day.webp",
+      "golden": "lightmap-props-golden.webp",
+      "night": "lightmap-props-night.webp"
+    }
+  }
+}
