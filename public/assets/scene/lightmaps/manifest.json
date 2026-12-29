@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "lightmapRange": 2.5,
+  "lightmapRange": 4,
   "gamma": 2.2,
   "encoding": "pow(clamp(linear / lightmapRange, 0.0, 1.0), 1.0 / gamma)",
   "resolutions": {
     "desk": 1024,
-    "wall": 512,
+    "wall": 1024,
     "props": 1024
   },
   "states": [

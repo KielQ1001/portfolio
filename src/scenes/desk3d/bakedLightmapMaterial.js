@@ -7,7 +7,7 @@ import { assetUrl } from '../../utils/assetUrl'
  */
 export const LIGHTMAP_MANIFEST = {
   version: 1,
-  lightmapRange: 2.5,
+  lightmapRange: 4.0,
   gamma: 2.2,
   states: ['morning', 'day', 'golden', 'night'],
   files: {
@@ -280,7 +280,24 @@ export function upgradeToBakedLightmapMaterial(
     })
   } else {
     mat = sourceMat.clone()
-    if ('envMapIntensity' in mat) {
+    if (matName === 'WindowFrame_Matte') {
+      // Strictly matte-satin painted wood: zero metalness, zero legacy maps, ultra-low IBL reflection
+      mat.metalness = 0
+      mat.roughness = 0.75
+      mat.map = null
+      mat.normalMap = null
+      mat.roughnessMap = null
+      mat.metalnessMap = null
+      if ('envMapIntensity' in mat) {
+        mat.envMapIntensity = 0.12
+      }
+    } else if (matName === 'WindowHandle_Metal') {
+      mat.metalness = 0.8
+      mat.roughness = 0.35
+      if ('envMapIntensity' in mat) {
+        mat.envMapIntensity = 0.6
+      }
+    } else if ('envMapIntensity' in mat) {
       mat.envMapIntensity = envMapIntensity
     }
   }

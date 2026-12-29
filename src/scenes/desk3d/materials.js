@@ -144,23 +144,6 @@ export function createLaptopMetalMaps() {
   }
 }
 
-export function createPorcelainMugMaps() {
-  return {
-    map: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Color.webp'),
-      { srgb: true, repeatX: 1.2, repeatY: 1.2 },
-    ),
-    normalMap: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_NormalGL.webp'),
-      { srgb: false, repeatX: 1.2, repeatY: 1.2 },
-    ),
-    roughnessMap: loadImageTexture(
-      assetUrl('textures/Porcelain001_1K-PNG/Porcelain001_1K-PNG_Roughness.webp'),
-      { srgb: false, repeatX: 1.2, repeatY: 1.2 },
-    ),
-  }
-}
-
 export function createSmokeVeneerWindowMaps() {
   return {
     map: loadImageTexture(

@@ -10,7 +10,7 @@ const CYC_ARC_ANGLE = 1.68
 const CYC_HEIGHT = (CYC_RADIUS * CYC_ARC_ANGLE) / 1.5
 const CYC_THETA_START = Math.PI - CYC_ARC_ANGLE / 2
 
-const CYCLORAMA_VERTEX_SHADER = `
+const CYCLORAMA_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -18,8 +18,9 @@ const CYCLORAMA_VERTEX_SHADER = `
   }
 `
 
-// Clean, photographic time-of-day grading with ZERO fake city-light dots, ZERO shimmer grid, and ZERO hazy fog wash
-const CYCLORAMA_FRAGMENT_SHADER = `
+// Dynamic time-of-day exterior grading shader: actively shifts exposure, shadow lift, color
+// temperature, upper-sky atmospheric haze, and night window lights across Morning / Midday / Golden / Night.
+const CYCLORAMA_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uTexture;
   uniform float uMorning;
   uniform float uDay;
@@ -28,27 +29,45 @@ const CYCLORAMA_FRAGMENT_SHADER = `
 
   varying vec2 vUv;
 
+  vec3 adjustContrast(vec3 col, float contrast) {
+    return clamp((col - 0.5) * contrast + 0.5, 0.0, 2.0);
+  }
+
   void main() {
     // Flip U horizontally for THREE.BackSide cylinder interior so panorama matches original photo
     vec2 uv = vec2(1.0 - vUv.x, vUv.y);
     vec3 src = texture2D(uTexture, uv).rgb;
     float luma = dot(src, vec3(0.2126, 0.7152, 0.0722));
-    float skyMask = smoothstep(0.55, 0.72, uv.y);
+    float skyMask = smoothstep(0.50, 0.78, uv.y);
+    float horizonMask = smoothstep(0.40, 0.58, uv.y) * (1.0 - smoothstep(0.64, 0.85, uv.y));
+    float shadowMask = 1.0 - smoothstep(0.06, 0.44, luma);
 
-    // 1. MORNING: Crisp cool-warm fresh morning sunlight grade
-    vec3 morningCol = pow(max(src, vec3(0.0)), vec3(1.02)) * vec3(0.97, 0.98, 1.02);
+    // 1. MORNING: Cool crisp morning haze, lifted shadows, balanced cool-warm daylight tint
+    vec3 morningCol = src + vec3(0.045, 0.052, 0.068) * shadowMask;
+    morningCol = pow(max(morningCol, vec3(0.0)), vec3(0.95)) * vec3(1.02, 1.04, 1.12);
+    morningCol = mix(morningCol, vec3(0.76, 0.84, 0.94), 0.16 * skyMask + 0.12 * horizonMask);
 
-    // 2. DAY: Natural sunlit photograph with faithful contrast, calibrated safely below Bloom (1.45)
-    vec3 dayCol = pow(max(src, vec3(0.0)), vec3(1.03)) * 0.95;
+    // 2. MIDDAY: High-key exposure boost (+40%), strong cool/blue white-balance shift neutralizing
+    // warm sunset orange into crisp bright midday coastal daylight, lifted dark shadows, pale-blue sky haze
+    vec3 dayLifted = src + vec3(0.075, 0.088, 0.11) * shadowMask;
+    vec3 dayNeutral = pow(max(dayLifted, vec3(0.0)), vec3(0.86));
+    // Neutralize golden orange cast -> crisp cool coastal midday daylight
+    vec3 dayCol = dayNeutral * vec3(1.16, 1.34, 1.62);
+    dayCol = adjustContrast(dayCol, 1.05);
+    dayCol = mix(dayCol, vec3(0.78, 0.90, 1.04), 0.30 * skyMask + 0.14 * horizonMask);
 
-    // 3. GOLDEN HOUR: Warm amber-apricot late-afternoon photographic grade with richer contrast
-    vec3 goldenCol = pow(max(src, vec3(0.0)), vec3(1.10)) * vec3(1.08, 0.82, 0.60);
-    goldenCol = mix(goldenCol, goldenCol * vec3(0.76, 0.78, 0.90), 0.25 * skyMask);
+    // 3. AFTERNOON / GOLDEN HOUR: Warm golden-amber highlights & rich sunset contrast matching indoor sunbeams
+    vec3 goldenCol = pow(max(src, vec3(0.0)), vec3(1.10)) * vec3(1.18, 0.85, 0.56);
+    goldenCol = adjustContrast(goldenCol, 1.12);
+    goldenCol = mix(goldenCol, vec3(0.96, 0.64, 0.38), 0.16 * horizonMask);
+    goldenCol = mix(goldenCol, goldenCol * vec3(0.78, 0.78, 0.92), 0.24 * skyMask);
 
-    // 4. NIGHT: Clean, deep moonlit navy grading with crisp blacks (zero milky fog, zero fake dots)
-    vec3 nightCol = pow(max(src, vec3(0.0)), vec3(1.42)) * vec3(0.095, 0.145, 0.26);
-    // Preserve natural bright highlights from the photo cleanly under moonlight
-    nightCol += src * smoothstep(0.58, 0.95, luma) * vec3(0.14, 0.18, 0.26);
+    // 4. NIGHT: Deep dark indigo/navy grade with crushed ambient + thresholded warm building/coastal lights
+    vec3 nightBase = pow(max(src, vec3(0.0)), vec3(1.55)) * vec3(0.065, 0.105, 0.22);
+    nightBase = mix(nightBase, vec3(0.018, 0.032, 0.072), 0.45 * skyMask);
+    float lightMask = smoothstep(0.56, 0.90, luma) * (1.0 - smoothstep(0.54, 0.66, uv.y));
+    vec3 warmCityLights = vec3(1.15, 0.84, 0.48) * lightMask * 0.72;
+    vec3 nightCol = nightBase + warmCityLights;
 
     vec3 finalCol =
       morningCol * uMorning +
@@ -56,8 +75,7 @@ const CYCLORAMA_FRAGMENT_SHADER = `
       goldenCol * uGolden +
       nightCol * uNight;
 
-    // Stay below Bloom threshold (1.45) so bright sky never washes out
-    finalCol = min(finalCol, vec3(1.12));
+    finalCol = clamp(finalCol, vec3(0.0), vec3(1.45));
 
     gl_FragColor = vec4(finalCol, 1.0);
   }

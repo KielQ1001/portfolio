@@ -310,19 +310,21 @@ export default function DeskCanvas({
         {/* Consolidated Blender-baked static room & props with UV1 dual-lightmap blending */}
         <BakedStudioScene lighting={lighting} isWebGLFrozen={isWebGLFrozen} />
 
-        {/* Subtle window glass + 2-triangle interactive window hitbox */}
+        {/* Realistic zero-transmission window glass + 2-triangle interactive window hitbox */}
         <WindowProp
+          lighting={lighting}
           isWebGLFrozen={isWebGLFrozen}
           onHoverChange={onHoverChange}
           onSelect={onSelectProp}
           interactive={interactive}
         />
 
-        {/* Interactive Wall Hitboxes + Liftable Framed Coursera Certificates */}
+        {/* Dynamic Framed Coursera Certificates (single instance — lifts off wall with zero duplication) */}
         {CERTIFICATES.map((cert) => (
           <CertificateFrameProp
             key={cert.id}
             cert={cert}
+            lighting={lighting}
             isHovered={hoveredTarget === cert.id}
             isPickedUp={activeCertificateId === cert.id}
             isZoomed={activeCertificateId === cert.id && resumeZoom}
